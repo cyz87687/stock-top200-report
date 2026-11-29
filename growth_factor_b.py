@@ -445,13 +445,22 @@ def anchor_gate(score, cagr3):
 LOWBASE_CAP = 8.0
 
 
-def lowbase_growth_cap(score, growth_capped, ocfg=None, roe=None):
+def lowbase_growth_cap(score, growth_capped, ocfg=None, roe=None, ocf_ni=None):
     """单点增速被低基数饱和压缩且盈利质量差 → 成长分二次封顶 8.0。
 
     实证（docs/潜在问题全面梳理 P1-1）：13 只 growth_raw>500% 经低基数修正后
     仍拿 8.48~9.98（源杰 cagr3=22% 却 9.74）。v5.1 审计已用此规则但生产未装。
     口径与 audit_v51_recalc.py:292-299 完全一致：
       growth_capped=True 且 (OCF/NI<0 或 ROE<10) → score≤8.0。
+
+    ⚠️ 2026-11-29 P0-a 传参错位修复：本函数文档与审计口径写的都是
+       **OCF/NI（经营现金流/净利润，衡量利润是否收现）**，但 v5.2 及以前 step2/
+       enhance 两处实际传入的是 `ocfg`（每股经营现金流**增速**，量纲完全不同）。
+       后果：德明利/商络电子已带 `ocf_ni<0` 现金红旗（quality 被扣 2.0），却因增速
+       为正而漏触发二次封顶（#13/#41）。修复：新增 **ocf_ni 参数**（唯一正确口径，
+       来源 _quality_cash[q_ocf_ni]）；`ocfg` 参数保留仅为向后兼容**且不再作为触发条件**
+       ——若调用方只传 ocfg 而无 ocf_ni，则仅靠 ROE<10 触发（不再误用增速代理）。
+       step2/enhance 两处均已改传 ocf_ni，单一实现不漂移。
     ⚠️ 单一实现：step2 与 enhance 两处回写点都调本函数（同 anchor_gate 纪律）。
        返回 (score_after, note_or_None)；缺值不误触发（无证据不扣）。
     """
@@ -459,15 +468,21 @@ def lowbase_growth_cap(score, growth_capped, ocfg=None, roe=None):
         return score, None
     if not growth_capped:
         return score, None
-    _ocf_bad = isinstance(ocfg, (int, float)) and not isinstance(ocfg, bool) \
-        and ocfg == ocfg and ocfg < 0
-    _roe_bad = isinstance(roe, (int, float)) and not isinstance(roe, bool) \
-        and roe == roe and roe < 10
+    def _is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+    # P0-a：唯一正确口径 OCF/NI<0；ocfg（增速）不再作为触发条件
+    _ocf_bad = _is_num(ocf_ni) and ocf_ni < 0
+    _roe_bad = _is_num(roe) and roe < 10
     if not (_ocf_bad or _roe_bad):
         return score, None
     if score <= LOWBASE_CAP:
         return score, None
-    return LOWBASE_CAP, f"低基数二次封顶{LOWBASE_CAP:.1f}(OCF/NI<0或ROE<10)"
+    _why = []
+    if _ocf_bad:
+        _why.append(f"OCF/NI={ocf_ni:.3f}<0")
+    if _roe_bad:
+        _why.append(f"ROE={roe:.2f}<10")
+    return LOWBASE_CAP, f"低基数二次封顶{LOWBASE_CAP:.1f}({'+'.join(_why)})"
 
 
 # ---- 2026-11-24 P1-3：周期股成长/ep 对称封顶 ----
@@ -502,17 +517,40 @@ def cyclic_caps(score_growth, score_ep, is_cyclic, fwd_pe=None):
 
 
 # ---- 2026-11-27 Top50 隐患一：g_q<0 最终成长分硬上限（老大裁决「全量进总分」）----
-GQ_NEG_FINAL_CAP = 4.0
+# ---- 2026-11-29 P1-a：一刀切 4.0 → 轻微/明确/严重三档（老大裁决「P0/P1 全改」）----
+GQ_NEG_FINAL_CAP = 4.0          # 严重下滑档（保留常量供旧调用兼容）
+# 三档阈值（g_q = 单季扣非同比，小数）：轻微[-1%,0)→6.5 / 明确[-10%,-1%)→5.0 /
+# 严重<-10%→4.0。依据 docs/Top50_v5.2合理性复核_2026-11-27.html：
+# 涛涛车业 g_q=−0.87% 被一刀切 4.0 压到 #36，反事实撤销后回到 #4——轻微下滑与
+# 严重恶化同罚不合理。三档为**先验产品裁决**，非 IC 背书（G5 未过、IC 反向），
+# 禁称经验证 alpha；阈值待 20 日监控清单（data/gq_neg_monitor_*.json）walkforward 验证。
+GQ_BANDS = ((-0.01, 6.5, "轻微下滑"), (-0.10, 5.0, "明确下滑"),
+            (-float("inf"), 4.0, "严重下滑"))
 
 
-def gq_neg_final_cap(score, g_q, cap=GQ_NEG_FINAL_CAP):
-    """单季扣非同比为负（g_q<0）→ **最终** score_growth 硬上限 cap（默认 4.0）。
+def gq_band(g_q):
+    """g_q → (cap, 档名)；g_q 缺失/≥0 → (None, None)。唯一判据，供分档与披露共用。"""
+    def _is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+    if not _is_num(g_q) or g_q >= 0:
+        return None, None
+    for threshold, cap, label in GQ_BANDS:
+        if g_q >= threshold:
+            return cap, label
+    return GQ_NEG_FINAL_CAP, "严重下滑"
+
+
+def gq_neg_final_cap(score, g_q, cap=None):
+    """单季扣非同比为负（g_q<0）→ **最终** score_growth 分档硬上限（v5.3）。
 
     背景：`compute_growth` 内的 `gq_neg_cap_0.4` 只作用于全池百分位**之前**的
-    中间 composite，最终 `score_growth = 全池百分位/10`，故「封顶治显示不治排序」——
-    源码 anchor_gate 注释（第 406 行）已自认。实证：全池 77 只、Top50 4 只
-    g_q<0 但成长分≥6（振华股份 g_q=−0.316→8.0、涛涛车业→9.41、吉比特→8.87）。
+    中间 composite，最终 `score_growth = 全池百分位/10`，故「封顶治显示不治排序」。
     本函数在**百分位之后**再施加一次最终分硬上限，使「单季下滑」门槛落到输出。
+
+    v5.2（2026-11-27）一刀切 4.0 → v5.3（2026-11-29）三档：
+      轻微[-1%,0)→6.5 / 明确[-10%,-1%)→5.0 / 严重<-10%→4.0。
+    实测全池受影响 321 只：轻微 9 / 明确 35 / 严重 277；涛涛车业 −0.87% 松绑到 6.5。
+    `cap` 参数保留仅为向后兼容（传值则强制用该上限，遮罩分档）——生产调用不传。
 
     ⚠️ 单一实现来源：step2（s_growth 消费点，anchor_gate 同处）与 enhance_scores
        （方式B回写覆盖 score_growth 处）都必须调本函数，两处各写一份必然漂移且不报错
@@ -527,9 +565,13 @@ def gq_neg_final_cap(score, g_q, cap=GQ_NEG_FINAL_CAP):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
     if not _is_num(g_q) or g_q >= 0:
         return score, None
-    if not _is_num(score) or score <= cap:
+    if cap is not None:
+        band_cap, label = float(cap), "指定上限"
+    else:
+        band_cap, label = gq_band(g_q)
+    if not _is_num(score) or score <= band_cap:
         return score, None
-    return cap, f"g_q={g_q:.4f}<0→成长分硬上限{cap:.1f}(单季下滑)"
+    return band_cap, (f"g_q={g_q:.4f}<0→成长分{label}上限{band_cap:.1f}")
 
 
 # ---- 2026-11-27 Top50 隐患二：增速恶化 ep 软降权（老大裁决「全量进总分」）----
@@ -539,37 +581,106 @@ EP_SOFT_DEDUCTION = 2.0   # 软降权幅度：ep=max(6.0, ep_raw−2.0)
 
 
 def ep_quality_gate(ep, ep_cap_hit, quality=None, is_cyclic=False,
-                    cash_ok=True, mode="soft", q_loss=False):
-    """增速恶化票 ep 降权（v5.2，替代 round105 P1-5 的硬钉 6.0）。
+                    cash_ok=True, mode="soft", q_loss=False,
+                    g_q=None, qoq=None, qoq_prev=None):
+    """增速恶化票 ep 降权（v5.3，2026-11-29 P1-b 拆分原因 + QoQ 确认）。
 
-    round105 旧口径：G_q<0 或 QoQ<−20% 或 本季亏损 → ep 硬钉 6.0，
-    所有恶化票估值维同分、失去区分度，导致优质龙头（新易盛 ep 9.85→6.0）
-    被高 β 票倒挂。本函数改为：
-      · 未命中 ep_cap_hit → 原样返回（单一触发判定仍在 step2，口径复用 _GFB_MAP）。
-      · 本季亏损（q_loss=True）→ 保持硬封顶 6.0（真变脸票不豁免）。
-      · 仅增速恶化的盈利票 → 软降权 ep = max(6.0, ep_raw − 2.0)，保留区分度。
-      · 龙头豁免（quality≥8 且非周期且 cash_ok）暂不启用：质量分是模型产物，
-        用它做 gate 有内生性/循环论证风险；参数保留供 walkforward 验证后开启
-        （传 mode="exempt"）。先测软降权（老大裁决的推荐档）。
+    round105 旧口径：G_q<0 或 QoQ<−20% 或 本季亏损 → ep 硬钉 6.0。
+    v5.2 改为软降权 max(6.0, ep_raw−2.0) 保留区分度。
+    v5.3（本次）：**拆分命中原因**并给 QoQ 降权加连续两季确认——
+
+      · reason=q_loss          本季亏损 → 硬封顶 6.0（真变脸票不豁免）
+      · reason=gq_neg          单季同比为负 → 软降权（与 growth 维同向）
+      · reason=qoq_confirmed   QoQ<−20% 且上季 QoQ 也<0（连续两季）→ 软降权
+      · reason=qoq_unconfirmed QoQ<−20% 但上季 QoQ≥0 或不可得 → **不降权**，仅留痕
+      · reason=None            未命中
+
+    实证（docs/Top50_v5.2合理性复核_2026-11-27.html P1）：Top50 五只 QoQ 降权票
+    反推 qoq_prev（= qoq − qoq_chg）全部为正（巨人网络 qoq=−29.5% 但上季 +20.6%，
+    香农芯创 +70.8%，潍柴重机 +133.6%，新易盛 +71.3%），证明是单季环比转负的
+    季节性/基数效应，与 g_q 为正的成长信号矛盾——不应据此压估值分。
+    本函数：qoq 单独触发（g_q 未确认恶化）时必须连续两季才降权。
+
+    ⚠️ 参数兼容：`ep_cap_hit` 为 step2 的三条件 OR（旧口径），保留以兼容；
+       新逻辑以 g_q/qoq/qoq_prev 为**唯一判定来源**，三参数齐备时覆盖 ep_cap_hit；
+       三者缺失（None）时回退旧口径（ep_cap_hit=True → 软降权，reason=legacy）。
     ⚠️ 单一实现：仅在 step2 的 ep 封顶点消费一次（enhance 层不再动 ep，沿用旧纪律）。
     ⚠️ 先验产品裁决，非 IC 背书，禁称「经验证的 alpha」，total 跨版本禁比。
-    返回 (ep_after, note_or_None)。
+    返回 (ep_after, note_or_None, reason_or_None) —— v5.3 新增第三返回值。
     """
     def _is_num(v):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
     if not ep_cap_hit or not _is_num(ep):
-        return ep, None
+        return ep, None, None
     if q_loss:
         if ep > EP_HARD_CAP:
-            return EP_HARD_CAP, f"本季亏损→ep硬封顶{EP_HARD_CAP:.1f}(真变脸不豁免)"
-        return ep, None
+            return EP_HARD_CAP, f"本季亏损→ep硬封顶{EP_HARD_CAP:.1f}(真变脸不豁免)", "q_loss"
+        return ep, None, "q_loss"
+
+    reason = None
+    do_soft = False
+    _qoq_bad = _is_num(qoq) and qoq < -0.20
+    _gq_bad = _is_num(g_q) and g_q < 0
+    if _gq_bad:
+        reason, do_soft = "gq_neg", True
+    elif _qoq_bad:
+        # 连续两季确认：上季 QoQ<0（qoq_prev 由 step2 从 qoq−qoq_chg 反推）
+        if _is_num(qoq_prev) and qoq_prev < 0:
+            reason, do_soft = "qoq_confirmed", True
+        else:
+            reason, do_soft = "qoq_unconfirmed", False
+    elif not (_is_num(g_q) or _is_num(qoq)):
+        # 旧调用兼容：三参数齐缺 → 沿用 ep_cap_hit（仅可能 q_profit<0，已由 q_loss 处理）
+        reason, do_soft = "legacy", True
+
+    if not do_soft:
+        _note = (f"QoQ={qoq:.2%}<−20%但上季QoQ"
+                 + (f"={qoq_prev:.2%}≥0" if _is_num(qoq_prev) else "不可得")
+                 + "→不降估值分(疑季节性/基数)") if reason == "qoq_unconfirmed" else None
+        return ep, _note, reason
+
     if mode == "exempt" and _is_num(quality) and quality >= 8.0 \
             and not is_cyclic and cash_ok:
-        return ep, "优质龙头豁免ep降权(质量≥8/非周期/现金流正)—未启用待验证"
+        return ep, "优质龙头豁免ep降权(质量≥8/非周期/现金流正)—未启用待验证", reason
     if ep > EP_SOFT_FLOOR:
         after = max(EP_SOFT_FLOOR, ep - EP_SOFT_DEDUCTION)
-        return round(after, 4), f"增速恶化→ep软降{ep:.2f}→{after:.2f}(下限{EP_SOFT_FLOOR:.1f})"
-    return ep, None
+        note = f"增速恶化[{reason}]→ep软降{ep:.2f}→{after:.2f}(下限{EP_SOFT_FLOOR:.1f})"
+        return round(after, 4), note, reason
+    return ep, None, reason
+
+
+# ---- 2026-11-29 P1-c：极端增长/估值复核标记（老大裁决「P0/P1 全改」）----
+# 阈值：g_q>10（=单季同比>1000%，小数倍）、cagr3>100%（百分数）、roe>100%。
+EXTREME_GQ_MULT = 10.0        # g_q 是小数倍（0.27=27%），>10 = >1000%
+EXTREME_CAGR3_PCT = 100.0     # cagr3 百分数（113=113%）
+EXTREME_ROE_PCT = 100.0       # roe 百分数
+
+
+def extreme_growth_review_flags(g_q=None, cagr3=None, roe=None):
+    """极端增长值 → 复核标记列表（**只标记不扣分**，供页面披露/研究层跟踪）。
+
+    实证（docs/Top50_v5.2合理性复核_2026-11-27.html P1）：Top50 中协创数据 cagr3 113%、
+    万辰集团 238%、德明利 g_q=36.9(=3690%)/cagr3 288%、华光新材 cagr3 464% 等，
+    可能为低基数/并购并表/强周期反转，直接当「高成长」吃满成长分有失真风险。
+    本函数仅输出 flag（lowbase / merger_suspect / cyclic_persistence），
+    **不修改任何分数**——复核是信息披露义务，扣分属模型口径变更待 walkforward 裁决。
+
+    ⚠️ 单一实现：step2 落盘 flags 到 scored，gen_report 展示徽标；禁在页面重算。
+    ⚠️ 不误伤：缺值/非数值不标记（neg_base_neutral 哲学）。
+    """
+    def _is_num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+    flags = []
+    if _is_num(g_q) and g_q > EXTREME_GQ_MULT:
+        flags.append({"flag": "extreme_g_q", "value": round(g_q, 3),
+                      "hint": f"单季同比{g_q:.0%}——疑低基数/并表，需核持续性"})
+    if _is_num(cagr3) and cagr3 > EXTREME_CAGR3_PCT:
+        flags.append({"flag": "extreme_cagr3", "value": round(cagr3, 2),
+                      "hint": f"三年复合增速{cagr3:.0f}%——疑低基数/并购，需核口径"})
+    if _is_num(roe) and roe > EXTREME_ROE_PCT:
+        flags.append({"flag": "extreme_roe", "value": round(roe, 2),
+                      "hint": f"ROE{roe:.0f}%——异常高，需核杠杆/一次性损益"})
+    return flags
 
 
 def compute_growth(rows, style="steady", em_all=None, as_of=None, pit_grace=0):

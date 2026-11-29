@@ -45,6 +45,8 @@ import argparse
 import scale_calc
 # 2026-11-24 P1-3：周期股成长/ep 对称封顶（单一实现 growth_factor_b）
 import growth_factor_b as _gfb_mod
+# 2026-11-29 P0-b：评级文案与买卖指令解耦（判据唯一实现 rating_policy）
+import rating_policy as _rp_mod
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SECTOR_DIR = os.path.join(HERE, 'sector')
@@ -335,16 +337,9 @@ def main():
                     _p5, _DIM_MAX, missing_out=_miss5)
                 r["neutral_filled"] = list(_m5)
             r['total'] = total
-            if total >= 85:
-                rating, advice = "S", "优先买入，可重仓"
-            elif total >= 65:
-                rating, advice = "A", "逢低加仓，重点关注"
-            elif total >= 45:
-                rating, advice = "B", "波段操作，轻仓参与"
-            elif total >= 25:
-                rating, advice = "C", "观望，不新开仓"
-            else:
-                rating, advice = "D", "坚决回避，立即卖出"
+            # ══ 2026-11-29 P0-b：评级文案与买卖指令解耦（判据唯一实现 rating_policy）══
+            #   本处是最终落盘点，必须传 r 供红旗判定（质量<6/现金红旗/预测陈旧）。
+            rating, advice, r['review_required'] = _rp_mod.rate(total, r)
             r['rating'] = rating
             r['advice'] = advice
 

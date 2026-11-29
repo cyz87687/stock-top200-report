@@ -634,18 +634,17 @@ def _head_fine_grades(items):
 
 
 def _differentiated_advice(r):
-    """P1-6：按总分档 + 关键短板生成差异化建议（规则兜底，AI 不可用时也有区分度）。"""
-    t = float(r.get("total") or 0)
-    if t >= 85:
-        base = "优先买入，可重仓"
-    elif t >= 65:
-        base = "逢低加仓，重点关注"
-    elif t >= 45:
-        base = "波段操作，轻仓参与"
-    elif t >= 25:
-        base = "观望，不新开仓"
-    else:
-        base = "坚决回避，立即卖出"
+    """P1-6 + 2026-11-29 P0-b：研究优先级口径 + 短板提示（唯一判据 rating_policy）。
+
+    旧版以「S 优先买入可重仓 / A 逢低加仓」为 base，红旗票也自动带买入指令——
+    现 base 统一取 rating_policy.regrade_advice（含红旗「需基本面复核」），
+    短板提示只是研究层观察点，不构成操作指令。
+    """
+    import rating_policy as _rp
+    base = _rp.regrade_advice(r, r.get("rating"))
+    # 红旗票强制只保留复核提示，不再追加「控制仓位/关注持续性」等倾向性措辞
+    if _rp.review_reasons(r):
+        return base
     # 短板：找生效维里分数最低的一个（0-10 归一后），给出针对性提示
     _dims = {"估值": "score_ep", "成长": "score_growth", "质量": "score_quality",
              "基本面": "score_fund", "市值": "score_size_comb", "技术反转": "score_bias60"}
@@ -661,7 +660,7 @@ def _differentiated_advice(r):
     if wv < 3:
         return f"{base}；但{weak}分位靠后({wv:.1f})，需等该维改善"
     if wv < 5:
-        return f"{base}；{weak}偏弱({wv:.1f})，控制仓位"
+        return f"{base}；{weak}偏弱({wv:.1f})，观察"
     return f"{base}；{weak}中性偏强({wv:.1f})，关注持续性"
 
 
@@ -749,9 +748,13 @@ for r in results:
     r["rating_fine"] = _fine
     r["rank"] = _rank
     r["percentile"] = _pct
-    # P1-6：仅在 advice 为规则兜底（无区分度）时覆盖为差异化文案；
-    #   本地复盘/AI 生成的 advice 保留（禁覆盖人工级结论）。
-    if not r.get("advice") or r.get("advice") == "逢低加仓，重点关注":
+    # P1-6 + 2026-11-29 P0-b：仅在 advice 为空或为规则兜底文案时覆盖；
+    #   本地复盘/AI 生成的自定义 advice 保留（禁覆盖人工级结论）。
+    #   ⚠️ 旧判断 `== "逢低加仓，重点关注"` 已下线（文案改为研究优先级），
+    #      改用「研究优先级」/「需基本面复核」前缀识别规则兜底，避免差异化失效。
+    _adv_cur = r.get("advice") or ""
+    if (not _adv_cur or _adv_cur.startswith("研究优先级")
+            or _adv_cur.startswith("需基本面复核")):
         r["advice"] = _differentiated_advice(r)
 
 # 同步评级分布(页头统计卡片)
@@ -1115,6 +1118,14 @@ def advice_with_market(r):
     if _base_abs and "_advice_abs" not in r:
         r["_advice_abs"] = _base_abs
     base = RATING_FULL.get(_rating, "")
+    # ══ 2026-11-29 P0-b：红旗票必须先显示「需基本面复核」，禁被分位评级文案覆盖 ══
+    #   旧逻辑 base=RATING_FULL（当日最强·重点关注），红旗提示在 _diff 分号前被丢弃——
+    #   页面只看到「重点关注」而看不到复核原因。现红旗票直接返回 rating_policy 判据，
+    #   且 market 状态（冰点/弱势）的降档仍由下方分支处理（复核优先级最高）。
+    import rating_policy as _rp_rating
+    _review_reasons = _rp_rating.review_reasons(r)
+    if _review_reasons:
+        return _rp_rating.regrade_advice(r, _rating)
     if _bearish:
         if _rating == "S":
             return "市场冰点·仅观察，等待情绪修复"
@@ -9306,21 +9317,41 @@ for idx, r in enumerate(top20):
     # 字段均来自 scored（step2 落盘），徽标只做展示，不二次计分。
     _ep_cap_badge = ""
     if r.get("ep_capped"):
-        _ep_cap_badge = ('<span title="增速恶化（单季同比为负/环比≤−20%）触发估值维降权：'
-                         'v5.2 起 ep=max(6.0, ep_raw−2.0) 保留区分度；本季亏损仍硬封顶6.0" '
+        _reason = r.get("ep_gate_reason") or "legacy"
+        _reason_cn = {"q_loss": "本季亏损", "gq_neg": "单季同比为负",
+                      "qoq_confirmed": "环比连续两季下滑", "legacy": "增速恶化"}.get(
+                          _reason, "增速恶化")
+        _ep_cap_badge = ('<span title="估值维降权（v5.3 分原因）：' + _reason_cn +
+                         ' → ep=max(6.0, ep_raw−2.0) 保留区分度；'
+                         '单季环比疑季节性（上季QoQ≥0）不降权；本季亏损仍硬封顶6.0" '
                          'style="font-size:11px;font-weight:700;padding:1px 6px;'
                          'border-radius:3px;background:#ede9fe;color:#6d28d9;margin-left:6px;cursor:help;">'
-                         '📉估值降权</span>')
+                         f'📉估值降权·{_reason_cn}</span>')
     _gq_cap_badge = ""
     _fb_detail = r.get("fund_detail") if isinstance(r.get("fund_detail"), dict) else {}
     _mb_badge = _fb_detail.get("modeB") if isinstance(_fb_detail.get("modeB"), dict) else {}
     _gq_badge_val = _mb_badge.get("g_q")
     if isinstance(_gq_badge_val, (int, float)) and _gq_badge_val < 0:
-        _gq_cap_badge = ('<span title="单季扣非同比为负（g_q&lt;0）→ 成长分最终硬上限4.0 '
-                         '（v5.2 gq_neg_final_cap，百分位之后再钉一次）" '
+        import growth_factor_b as _gfb_badge
+        _band_cap, _band_label = _gfb_badge.gq_band(_gq_badge_val)
+        _band_label = _band_label or "下滑"
+        _gq_cap_badge = (f'<span title="单季扣非同比为负（g_q&lt;0）→ 成长分{_band_label}'
+                         f'上限{_band_cap:.1f}（v5.3 三档：轻微[-1%,0)→6.5 / '
+                         '明确[-10%,-1%)→5.0 / 严重<-10%→4.0；百分位之后再钉一次）" '
                          'style="font-size:11px;font-weight:700;padding:1px 6px;'
                          'border-radius:3px;background:#fee2e2;color:#b91c1c;margin-left:6px;cursor:help;">'
-                         f'⚠️单季下滑 g_q={_gq_badge_val:+.1%}</span>')
+                         f'⚠️{_band_label} g_q={_gq_badge_val:+.1%}</span>')
+
+    # ===== v5.3 P1-c：极端增长复核徽标（只标不扣分，提示低基数/并购/周期持续性）=====
+    _extreme_badge = ""
+    _extreme_flags = r.get("extreme_review_flags") or []
+    if _extreme_flags:
+        _extreme_tips = "；".join(f.get("hint", "") for f in _extreme_flags if isinstance(f, dict))
+        _extreme_badge = ('<span title="' + html_mod.escape(_extreme_tips) +
+                          '（v5.3 P1-c：只标记不扣分，需人工核低基数/并表/周期持续性）" '
+                          'style="font-size:11px;font-weight:700;padding:1px 6px;'
+                          'border-radius:3px;background:#fef3c7;color:#92400e;margin-left:6px;cursor:help;">'
+                          '🔍极端值待复核</span>')
 
     # ===== v4.17 趋势状态徽标（空头排列/弱势/企稳中/多头排列，round90 趋势诊断）=====
     # 判定纯数据驱动（tech.ma5/10/20/60 + 现价），缺数据不渲染；不进评分、只作入场提示。
@@ -9551,7 +9582,7 @@ for idx, r in enumerate(top20):
             <div class="header-row">
                 <div class="rank" style="background:{rank_color}">#{i}</div>
                 <div>
-                    <div class="name">{r['name']}{change_tag}{ai_badge}{_risk_badge}{_lowbase_badge}{_ep_cap_badge}{_gq_cap_badge}{_q3_badge}{_es_badge}{_trend_badge}</div>
+                    <div class="name">{r['name']}{change_tag}{ai_badge}{_risk_badge}{_lowbase_badge}{_ep_cap_badge}{_gq_cap_badge}{_extreme_badge}{_q3_badge}{_es_badge}{_trend_badge}</div>
                     <div class="code">{r['code']} · {sector_disp(r)}</div>
                 </div>
                 {_toggle}

@@ -5366,6 +5366,8 @@ def main():
         #   唯一实现 growth_factor_b.ep_quality_gate（本处单点消费，enhance 不动 ep）。
         #   命中增速恶化 → ep = max(6.0, ep_raw−2.0) 保留区分度；本季亏损仍硬封顶不豁免。
         _cap5 = False
+        # 2026-11-29 P1-b：每只票显式初始化（禁在落盘处用 dir() 检查局部变量）
+        _ep_reason5, _ep_note5, _qprev5 = None, None, None
         if isinstance(s_ep, (int, float)):
             _mb5 = _GFB_MAP.get(code) or {}
             _gq5, _qq5 = _mb5.get("g_q"), _mb5.get("qoq")
@@ -5378,13 +5380,18 @@ def main():
             _ocfni5, _accr5 = _quality_cash.get(code) or (None, None)
             _cash_ok5 = not ((isinstance(_ocfni5, (int, float)) and _ocfni5 < 0)
                              or (isinstance(_accr5, (int, float)) and _accr5 < -10))
-            s_ep, _ep_note5 = _gfb_mod.ep_quality_gate(
+            # 2026-11-29 P1-b：反推上季 QoQ（qoq_chg = qoq − qoq_prev），
+            #   供 ep_quality_gate 做「连续两季」确认，避免单季环比季节性误伤。
+            _qprev5 = ((_qq5 - _mb5.get("qoq_chg"))
+                       if isinstance(_qq5, (int, float)) and isinstance(_mb5.get("qoq_chg"), (int, float))
+                       else None)
+            s_ep, _ep_note5, _ep_reason5 = _gfb_mod.ep_quality_gate(
                 s_ep, _ep_hit5, quality=s_quality,
                 is_cyclic=bool(_sus5.get("is_cyclic")), cash_ok=_cash_ok5,
-                q_loss=_qp5_loss)
-            if _ep_note5:
+                q_loss=_qp5_loss, g_q=_gq5, qoq=_qq5, qoq_prev=_qprev5)
+            if _ep_note5 and _ep_reason5 in ("q_loss", "gq_neg", "qoq_confirmed", "legacy"):
                 _cap5 = True
-                _EP_CAP_LOG.append(f"{name}({code})")
+                _EP_CAP_LOG.append(f"{name}({code})[{_ep_reason5}]")
         s_size_growth = _sg_rank.get(_c6)
         s_dominant = _dom_rank.get(_c6)
         # ══ v5.0（2026-11-23）：市值双维**合并取高** ══
@@ -5409,9 +5416,12 @@ def main():
         # 2026-11-24 P1-1：低基数二次封顶 8.0（与 audit_v51_recalc 口径统一，
         #   单一实现 growth_factor_b.lowbase_growth_cap；enhance 回写点同装）。
         _gfb_sustain = sustain_info if isinstance(sustain_info, dict) else {}
+        # 2026-11-29 P0-a：传真实 OCF/NI（q_ocf_ni），不再误用 ocfg（每股经营现金流增速）。
+        #   ⚠️ 单一判据 growth_factor_b.lowbase_growth_cap；enhance 回写点同传 ocf_ni。
+        _ocfni_lb, _accr_lb = _quality_cash.get(code) or (None, None)
         s_growth, _lb_note = _gfb_mod.lowbase_growth_cap(
             s_growth, bool(_gfb_sustain.get("growth_capped")),
-            ocfg=_ths_ex.get("ocfg"), roe=roe_input)
+            ocf_ni=_ocfni_lb, roe=roe_input)
         if _lb_note and not _g1n_a:
             _g1n_a = _lb_note
         # v5.2（2026-11-27，老大裁决「全量进总分」）：g_q<0 最终成长分硬上限 4.0。
@@ -5544,12 +5554,17 @@ def main():
         #   十维以后每维 0-10，加权平均 ×10 才是百分制。
         #   上述乘法现由 scale_calc.composite_total 内部完成（勿在外层再乘）。
 
-        if total >= 85: rating, advice = "S", "优先买入，可重仓"
-        elif total >= 65: rating, advice = "A", "逢低加仓，重点关注"
-        elif total >= 45: rating, advice = "B", "波段操作，轻仓参与"
-        elif total >= 25: rating, advice = "C", "观望，不新开仓"
-        else: rating, advice = "D", "坚决回避，立即卖出"
-        
+        # ══ 2026-11-29 P0-b：评级文案与买卖指令解耦（判据唯一实现 rating_policy）══
+        #   旧四处各写「S 可重仓 / A 逢低加仓」且 gen_report 二次覆盖，红旗票仍自动带
+        #   加仓指令。现统一走 rating_policy.rate：评级字母不变，advice 改研究优先级口径，
+        #   质量<6/现金红旗/预测陈旧 → 强制「需基本面复核」。enhance/apply_sector/
+        #   gen_report 三处覆盖点都调同一模块（禁再各写一份）。
+        import rating_policy as _rp
+        rating, advice, _review_req = _rp.rate(total, {
+            "score_quality": s_quality, "quality_cash_flags": quality_cash_flags,
+            "fwd_stale": bool(_fg and _fg.get("stale")),
+            "fwd_stale_soft": bool(_fg and _fg.get("stale_soft"))})
+
         em = {"S":"🌟","A":"🔥","B":"📊","C":"👀","D":"⚠️"}[rating]
         
         results.append({
@@ -5599,6 +5614,11 @@ def main():
             #   ⚠️ score_size 权重已归零但字段保留（供页面/审计对照「全市场口径 vs 行业内口径」）
             "score_ep": (round(s_ep, 2) if s_ep is not None else None),
             "ep_capped": _cap5,   # round105 P1-5：增速恶化 ep 封顶留痕（True=9.85→6 类）
+            # 2026-11-29 P1-b：拆分命中原因 + QoQ 连续两季确认留痕
+            #   reason ∈ q_loss/gq_neg/qoq_confirmed/qoq_unconfirmed/legacy/None
+            "ep_gate_reason": _ep_reason5,
+            "ep_gate_note": _ep_note5,
+            "qoq_prev": (round(_qprev5, 4) if isinstance(_qprev5, (int, float)) else None),
             # v5.0（2026-11-23）：市值双维**合并取高** score_size_comb（唯一实现
             #   ep_size_ind.score_rows）。旧两维字段保留供展示/审计，但权重已归零。
             "score_size_comb": (round(s_size_comb, 2) if s_size_comb is not None else None),
@@ -5640,6 +5660,13 @@ def main():
             # round129 门槛留痕：审计「成长溢价有无存续锚」「利润是否收现」
             "growth_anchor_note": growth_anchor_note,
             "quality_cash_flags": quality_cash_flags,
+            # 2026-11-29 P0-a：落盘真实 OCF/NI 与应计，供 enhance 回写点用同一口径过
+            #   lowbase_growth_cap（禁在 enhance 用 quality_cash_flags 反推，避免口径漂移）。
+            "q_ocf_ni": _ocfni_lb,
+            "q_accruals": _accr_lb,
+            # 2026-11-29 P1-c：极端增长复核标记（只标记不扣分，供页面披露/研究层跟踪）
+            "extreme_review_flags": _gfb_mod.extreme_growth_review_flags(
+                (_GFB_MAP.get(code) or {}).get("g_q"), cagr3_input, roe_input),
             # v3.0 B2: 同花顺摘要扩容字段(全池可得, 供报告层/护栏/后续因子用)
             "roe": _ths_ex.get("roe"),
             # ⚠️ 2026-10-27 P0：roe 的量纲必须一起落库，否则报告层不知道

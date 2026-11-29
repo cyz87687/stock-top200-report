@@ -226,7 +226,15 @@ class TestWeightsUntouched(unittest.TestCase):
         #   权重表 = 实际生效权重，清「名义5%/实际0」口径债）、score_ep 0.15→0.20
         #   （唯一合法回收去处）。**这是真实的权重变更**，不是 score 口径升级。
         #   total 跨 v5.0/v5.1 禁比；ep 加权为产品裁决非 IC 背书（准入五门 FAIL）。
-        self.assertEqual(h, "e24759c9dbb282b5390d291321128bbf53990709",
+        # ⚠️ 2026-11-29 指纹更新（e24759c9 → 5a75d892），是哪一步改的：
+        #   v5.3-p0p1-hazard-fix —— 老大裁决「p0和p1全改，忽略行业集中度」。
+        #   **只改 version 字段 + score_gates 说明文本；weights/dim_max 与 v5.2 逐字节一致**
+        #   （Σw=1.0、7 生效维不变）。属 score 口径升级（P0-a OCF/NI 传参修复、
+        #   P0-b 评级文案解耦、P1-a g_q 三档、P1-b ep 分原因+QoQ 确认、P1-c 极端值标记），
+        #   **不是权重变更**。total 跨 v5.1/v5.2/v5.3 禁比；先验产品裁决非 IC 背书，
+        #   禁称「经验证的 alpha」（G5 未过、IC 与头部超额反向）。
+        #   行业集中度（P2/per_sector）本次按老大指示不改，维持 2。
+        self.assertEqual(h, "5a75d892bccb0f47b5de6828df726662b4be3f7f",
                          "factor_weights.json 指纹变了 —— 改动前先回答「是哪一步改的」")
 
     def test_version_still_v417(self):

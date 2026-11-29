@@ -1,8 +1,5 @@
-step2_stockscorer	0	1		2026-11-27 22:41:50	v5.2重算:gq_neg_final_cap+ep软降权
-enhance_scores	0	1		2026-11-27 22:42:10	v5.2:装gq_neg_final_cap双装
-apply_sector_momentum	0	1		2026-11-27 22:42:14	
-pick_portfolio	0	1		2026-11-27 22:42:18	
-enhance_scores	0	1		2026-11-27 22:42:37	v5.2双装gq_cap
-apply_sector_momentum	0	1		2026-11-27 22:42:37	
-pick_portfolio	0	1		2026-11-27 22:42:37	per_sector=2
-gen_report	0	1		2026-11-27 22:42:55	
+step2_stockscorer	0	1		2026-11-29 17:19:57	v5.3重算:P0-a OCFNI传参+gq三档+ep分原因+评级解耦+极端标记
+enhance_scores	0	1		2026-11-29 17:20:03	v5.3:OCFNI+gq三档双装
+apply_sector_momentum	0	1		2026-11-29 17:20:07	
+pick_portfolio	0	1		2026-11-29 17:20:11	
+gen_report	0	1		2026-11-29 17:20:34	

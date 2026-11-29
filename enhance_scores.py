@@ -136,16 +136,14 @@ def _calc_total_10d(r):
     return total
 
 
-def _rate_100(total):
-    if total >= 85:
-        return "S", "优先买入，可重仓"
-    if total >= 65:
-        return "A", "逢低加仓，重点关注"
-    if total >= 45:
-        return "B", "波段操作，轻仓参与"
-    if total >= 25:
-        return "C", "观望，不新开仓"
-    return "D", "坚决回避，立即卖出"
+def _rate_100(total, r=None):
+    """2026-11-29 P0-b：改调唯一判据 rating_policy.rate（禁再本地写死文案）。
+
+    兼容旧调用（只传 total）：r=None 时不触发红旗复核。
+    """
+    import rating_policy as _rp
+    rating, advice, _review = _rp.rate(total, r)
+    return rating, advice
 
 
 def _clamp(x, lo=0.0, hi=5.0):
@@ -323,9 +321,11 @@ def main():
             #   growth_factor_b.anchor_gate，与 step2 消费点同源。
             _sg, _g1n = _gfb_mod.anchor_gate(_sg, r.get("cagr3"))
             # 2026-11-24 P1-1：低基数二次封顶 8.0（与 step2 消费点同源，单一实现）
+            # 2026-11-29 P0-a：改传真实 OCF/NI（r['q_ocf_ni']，step2 落盘），
+            #   不再误用 ocfg（每股经营现金流增速，量纲错位致德明利/商络电子漏触发）。
             _sg, _lb_note = _gfb_mod.lowbase_growth_cap(
                 _sg, bool(r.get("growth_capped")),
-                ocfg=r.get("ocfg"), roe=r.get("roe"))
+                ocf_ni=r.get("q_ocf_ni"), roe=r.get("roe"))
             if _lb_note and not _g1n:
                 _g1n = _lb_note
             # v5.2（2026-11-27，老大裁决「全量进总分」）：g_q<0 最终成长分硬上限 4.0。
@@ -339,7 +339,8 @@ def main():
             if _g1n and not r.get("growth_anchor_note"):
                 r["growth_anchor_note"] = _g1n
         total = _calc_total_10d(r)
-        rating, advice = _rate_100(total)
+        # 2026-11-29 P0-b：传 r 供红旗判定（质量<6/现金红旗/预测陈旧→需基本面复核）
+        rating, advice = _rate_100(total, r)
         # ⚠️ round105 P0-1（2026-10-31）：算完必须写回。此前 total/rating/advice 算完即丢，
         #   落盘 total 一直是 step2 口径（fund 用混入 d1/d2 **之前**的 base 分），
         #   导致展示 score_fund 与 total 口径漂移、「业绩越差虚高越多」
