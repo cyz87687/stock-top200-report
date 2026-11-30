@@ -36,6 +36,17 @@ _data_date = str(data.get("date") or datetime.now().strftime('%Y-%m-%d'))[:10]
 out = sys.argv[2] if len(sys.argv) > 2 else f"top200_report_{_data_date}.html"
 
 results = data["results"]
+# ══ 2026-11-30 P1-1：读取 apply_sector 落盘的全池复核阈值并注入每行 ══
+#   判据唯一实现在 rating_policy.review_reasons；此处只注入上下文，禁在页面重算分位。
+#   旧 scored 无 review_policy 字段 → 不注入，review_reasons 自动回退固定 6.0。
+try:
+    import rating_policy as _rp_ctx
+    _rp_policy = data.get("review_policy") or {}
+    _rp_floor = _rp_policy.get("floor")
+    if isinstance(_rp_floor, (int, float)):
+        _rp_ctx.inject_review_context(results, _rp_floor)
+except Exception:
+    pass  # 展示层降级：阈值不可用时沿用 rating_policy 兜底，不阻断报告
 # v3.3 问题2: 评分量纲升级「每维满分10 / 总分满分100」——score_* 内部仍为 0-5，
 #   此处统一 ×2 映射到 0-10 展示；total 已由后端 step2/apply_sector_momentum ×20。
 _SCORE_KEYS10 = ("score_fund", "score_news", "score_tech", "score_theme", "score_oversold60",
@@ -6577,7 +6588,8 @@ _review_card_html = f'''
         <!-- v5.0（2026-11-23）：口径变更横幅 —— 评分口径已修订，total 与 v4.19 及以前不可比。
              置顶首页是「披露不可迁」铁律的要求：禁称经验证 alpha / 先验权重 / 缺口横幅必须留主页。 -->
         <div style="margin:8px 0 2px;padding:9px 12px;background:#1a1408;border-left:3px solid #d97706;border-radius:6px;font-size:11.5px;color:#fcd34d;line-height:1.75;">
-            <b>⚠️ 评分口径 v5.2（2026-11-27 Top50 三隐患修订）—— 本页分数与 v5.1 及以前不可比</b><br>
+            <b>⚠️ 评分口径 {html_mod.escape(str(_SCORER_VER).split(' (')[0])} —— 本页分数与旧版本不可比</b><br>
+            <b>v5.4（2026-11-30）</b>：四项边界修复（<b>均只改复核披露/口径，不改 total 计算内核</b>）——① 极端增速新增<b>相对判据</b>（单点增速/CAGR≥3 倍且单点落 50%~1000%）修补中度失真空档；② 轻微负增长（g_q∈[-1%,0)）估值维<b>不重复降权</b>（成长维已分档封顶）；③ 质量红旗改<b>全池分位</b>（后 25%，避开 0 分堆积）+ 极端标记并入「需复核」；④ scored 落盘 g_q 原始字段。<b>权重向量逐字节未变（Σ=1.0，7 生效维），total 跨版本禁比。</b><br>
             <b>v5.2</b>：① 单季扣非同比为负（g_q&lt;0）→ 成长分最终硬上限 4.0；② 增速恶化票估值维由硬钉 6.0 改<b>软降权</b> ep=max(6.0, ep_raw−2.0)（本季亏损仍硬封顶）；③ 组合申万二级行业上限 3→2。<b>权重向量未变（Σ=1.0，7 生效维），但总分口径变了 → total 跨 v5.1/v5.2 禁比。</b><br>
             <b>v5.1（2026-11-25）</b>：ES 维源退役归零，5pp 回收给 EP（0.15→0.20）。<b>v5.0（2026-11-23）</b>：市值双维合并取高、成长接入营收增速、缺维分层（结构性剔分母/真缺按 0）、G1 弱锚中间档。<br>
             <b>权重为不验配置（非 IC 背书），准入闸门 G5 未过、长面板因缺 score_size_comb 重建失败、IC 与头部超额方向相反 → 禁称「经验证的 alpha」、禁按 IC 排权重。</b>本页口径变更沿革见 <a href="analysis_2026-11-27.html#sec-model-history" style="color:#38bdf8;">独立分析页</a>。
@@ -9319,6 +9331,7 @@ for idx, r in enumerate(top20):
     if r.get("ep_capped"):
         _reason = r.get("ep_gate_reason") or "legacy"
         _reason_cn = {"q_loss": "本季亏损", "gq_neg": "单季同比为负",
+                      "gq_neg_mild": "轻微负增(估值不重复降)",
                       "qoq_confirmed": "环比连续两季下滑", "legacy": "增速恶化"}.get(
                           _reason, "增速恶化")
         _ep_cap_badge = ('<span title="估值维降权（v5.3 分原因）：' + _reason_cn +

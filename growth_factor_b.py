@@ -590,7 +590,9 @@ def ep_quality_gate(ep, ep_cap_hit, quality=None, is_cyclic=False,
     v5.3（本次）：**拆分命中原因**并给 QoQ 降权加连续两季确认——
 
       · reason=q_loss          本季亏损 → 硬封顶 6.0（真变脸票不豁免）
-      · reason=gq_neg          单季同比为负 → 软降权（与 growth 维同向）
+      · reason=gq_neg          单季同比为负（明确/严重档）→ 软降权（与 growth 维同向）
+      · reason=gq_neg_mild     v5.4 P0-2：轻微档[-1%,0) → **不降权**，仅留痕
+                               （成长维 gq_neg_final_cap 已分档封顶 6.5，禁双维重复扣）
       · reason=qoq_confirmed   QoQ<−20% 且上季 QoQ 也<0（连续两季）→ 软降权
       · reason=qoq_unconfirmed QoQ<−20% 但上季 QoQ≥0 或不可得 → **不降权**，仅留痕
       · reason=None            未命中
@@ -621,7 +623,17 @@ def ep_quality_gate(ep, ep_cap_hit, quality=None, is_cyclic=False,
     do_soft = False
     _qoq_bad = _is_num(qoq) and qoq < -0.20
     _gq_bad = _is_num(g_q) and g_q < 0
-    if _gq_bad:
+    # 2026-11-30 P0-2（老大裁决「P0/P1 全改」）：消除轻微负增长双维重复扣分。
+    #   成长维 gq_neg_final_cap 已按 gq_band 三档封顶（轻微[-1%,0)→6.5）；
+    #   同一轻微信号在估值维再降 2 分属重复惩罚。轻微档改为**不降权**，仅留痕
+    #   reason="gq_neg_mild"；明确/严重档维持原软降权（不取消严重下滑约束）。
+    #   ⚠️ 调用方 step2 须据 reason 决定是否设 ep_capped=True（mild 不设），
+    #      避免「标记降权但实际未降」的徽标矛盾。判据单一实现在本函数。
+    _gq_band_cap, _gq_band_label = gq_band(g_q)
+    _gq_mild = _gq_bad and _gq_band_label == "轻微下滑"
+    if _gq_mild:
+        reason, do_soft = "gq_neg_mild", False
+    elif _gq_bad:
         reason, do_soft = "gq_neg", True
     elif _qoq_bad:
         # 连续两季确认：上季 QoQ<0（qoq_prev 由 step2 从 qoq−qoq_chg 反推）
@@ -634,9 +646,15 @@ def ep_quality_gate(ep, ep_cap_hit, quality=None, is_cyclic=False,
         reason, do_soft = "legacy", True
 
     if not do_soft:
-        _note = (f"QoQ={qoq:.2%}<−20%但上季QoQ"
-                 + (f"={qoq_prev:.2%}≥0" if _is_num(qoq_prev) else "不可得")
-                 + "→不降估值分(疑季节性/基数)") if reason == "qoq_unconfirmed" else None
+        if reason == "qoq_unconfirmed":
+            _note = (f"QoQ={qoq:.2%}<−20%但上季QoQ"
+                     + (f"={qoq_prev:.2%}≥0" if _is_num(qoq_prev) else "不可得")
+                     + "→不降估值分(疑季节性/基数)")
+        elif reason == "gq_neg_mild":
+            _note = (f"g_q={g_q:.2%}落轻微档[-1%,0)→成长维已分档封顶6.5，"
+                     "估值维不重复降权(P0-2)")
+        else:
+            _note = None
         return ep, _note, reason
 
     if mode == "exempt" and _is_num(quality) and quality >= 8.0 \
@@ -654,16 +672,29 @@ def ep_quality_gate(ep, ep_cap_hit, quality=None, is_cyclic=False,
 EXTREME_GQ_MULT = 10.0        # g_q 是小数倍（0.27=27%），>10 = >1000%
 EXTREME_CAGR3_PCT = 100.0     # cagr3 百分数（113=113%）
 EXTREME_ROE_PCT = 100.0       # roe 百分数
+# 2026-11-30 P0-1（老大裁决「P0/P1 全改」）：修补绝对阈值空档。
+#   P1-c 只覆盖单点>1000% 或 CAGR>100%，导致「中度失真」(50%~1000% 单点且
+#   CAGR 弱锚) 完全漏检 —— 粤桂股份 raw164%/cagr3仅18.9% 仍吃满成长分。
+#   新增**相对判据**：单点增速(百分数)/三年CAGR ≥ 3 倍 且落中度区间 → 标记。
+#   ⚠️ 只标记不扣分；先验产品裁决，非 IC 背书；禁称经验证 alpha。
+EXTREME_GAP_MULT = 3.0        # 单点增速/CAGR 相对倍数阈值
+EXTREME_GAP_MIN_PCT = 50.0    # 中度失真下界（单点增速百分数）
+EXTREME_GAP_MAX_PCT = EXTREME_GQ_MULT * 100.0   # 上界=1000%，之上由 extreme_g_q 覆盖
 
 
-def extreme_growth_review_flags(g_q=None, cagr3=None, roe=None):
+def extreme_growth_review_flags(g_q=None, cagr3=None, roe=None, growth_raw=None):
     """极端增长值 → 复核标记列表（**只标记不扣分**，供页面披露/研究层跟踪）。
 
     实证（docs/Top50_v5.2合理性复核_2026-11-27.html P1）：Top50 中协创数据 cagr3 113%、
     万辰集团 238%、德明利 g_q=36.9(=3690%)/cagr3 288%、华光新材 cagr3 464% 等，
     可能为低基数/并购并表/强周期反转，直接当「高成长」吃满成长分有失真风险。
-    本函数仅输出 flag（lowbase / merger_suspect / cyclic_persistence），
-    **不修改任何分数**——复核是信息披露义务，扣分属模型口径变更待 walkforward 裁决。
+    本函数仅输出 flag，**不修改任何分数**——复核是信息披露义务，扣分属模型口径变更
+    待 walkforward 裁决。
+
+    v5.4 P0-1（2026-11-30）：新增相对判据 `extreme_growth_gap`（单点增速/CAGR
+    ≥ EXTREME_GAP_MULT 且单点增速落 [EXTREME_GAP_MIN_PCT, EXTREME_GAP_MAX_PCT)），
+    修补 P1-c 绝对阈值留下的 50%~1000% 中度失真空档。g_q 已触发 extreme_g_q 时
+    不重复标记（避免双重徽标）。`growth_raw` 为百分数单点增速（step2 落盘字段）。
 
     ⚠️ 单一实现：step2 落盘 flags 到 scored，gen_report 展示徽标；禁在页面重算。
     ⚠️ 不误伤：缺值/非数值不标记（neg_base_neutral 哲学）。
@@ -671,7 +702,8 @@ def extreme_growth_review_flags(g_q=None, cagr3=None, roe=None):
     def _is_num(v):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
     flags = []
-    if _is_num(g_q) and g_q > EXTREME_GQ_MULT:
+    _hit_gq = _is_num(g_q) and g_q > EXTREME_GQ_MULT
+    if _hit_gq:
         flags.append({"flag": "extreme_g_q", "value": round(g_q, 3),
                       "hint": f"单季同比{g_q:.0%}——疑低基数/并表，需核持续性"})
     if _is_num(cagr3) and cagr3 > EXTREME_CAGR3_PCT:
@@ -680,6 +712,15 @@ def extreme_growth_review_flags(g_q=None, cagr3=None, roe=None):
     if _is_num(roe) and roe > EXTREME_ROE_PCT:
         flags.append({"flag": "extreme_roe", "value": round(roe, 2),
                       "hint": f"ROE{roe:.0f}%——异常高，需核杠杆/一次性损益"})
+    # P0-1 相对判据：中度失真区 + 单点/CAGR 倍数超阈，且未被 extreme_g_q 覆盖
+    if (not _hit_gq and _is_num(growth_raw) and _is_num(cagr3)
+            and EXTREME_GAP_MIN_PCT <= growth_raw < EXTREME_GAP_MAX_PCT
+            and 0 < cagr3 < EXTREME_CAGR3_PCT
+            and growth_raw / cagr3 >= EXTREME_GAP_MULT):
+        flags.append({"flag": "extreme_growth_gap",
+                      "value": round(growth_raw / cagr3, 2),
+                      "hint": (f"单点增速{growth_raw:.0f}%远超三年CAGR{cagr3:.0f}%"
+                               f"（{growth_raw/cagr3:.1f}倍）——疑低基数/一次性，需核口径")})
     return flags
 
 

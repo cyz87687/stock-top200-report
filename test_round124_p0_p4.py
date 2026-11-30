@@ -234,7 +234,17 @@ class TestWeightsUntouched(unittest.TestCase):
         #   **不是权重变更**。total 跨 v5.1/v5.2/v5.3 禁比；先验产品裁决非 IC 背书，
         #   禁称「经验证的 alpha」（G5 未过、IC 与头部超额反向）。
         #   行业集中度（P2/per_sector）本次按老大指示不改，维持 2。
-        self.assertEqual(h, "5a75d892bccb0f47b5de6828df726662b4be3f7f",
+        # ⚠️ 2026-11-30 指纹更新（5a75d892 → 17b08175），是哪一步改的：
+        #   v5.4-four-boundary-fix —— 老大裁决「上轮 P0 和 P1 建议全改」四项：
+        #   P0-1 极端值相对判据 extreme_growth_gap（单点/CAGR≥3 倍）、
+        #   P0-2 轻微负增长 gq_neg_mild 不重复扣估值分、
+        #   P1-1 质量红旗改全池分位(后25%)+极端标记并入复核、
+        #   P1-2 step2 落盘 g_q 原始字段。
+        #   **只改 version 字段 + score_gates 说明文本；weights/dim_max 与 v5.3 逐字节一致**
+        #   （Σw=1.0、7 生效维不变）。属披露/口径升级，不是权重变更。
+        #   total 跨 v5.3/v5.4 禁比；先验产品裁决非 IC 背书（G5 未过、IC 与头部超额反向），
+        #   禁称「经验证的 alpha」。
+        self.assertEqual(h, "17b081754661752d8b62295e25ccd4bb6524833b",
                          "factor_weights.json 指纹变了 —— 改动前先回答「是哪一步改的」")
 
     def test_version_still_v417(self):

@@ -210,6 +210,14 @@ def main():
 
     data = json.load(open(scored, encoding='utf-8'))
     results = data.get('results', [])
+    # ══ 2026-11-30 P1-1：质量红旗改全池分位阈值（唯一判据 rating_policy）══
+    #   在逐股 rate 前用全池已落盘 score_quality 校准一次并注入每行，落盘元字段供
+    #   gen_report 独立进程读取（避免页面重算分位或与评分口径漂移）。不改 total/rating。
+    _rp_floor, _rp_meta = _rp_mod.calibrate_quality_floor(results)
+    _rp_mod.inject_review_context(results, _rp_floor)
+    data['review_policy'] = {**_rp_meta, 'quality_floor_field': _rp_mod.QUALITY_FLOOR_FIELD}
+    print(f"复核红旗阈值: 质量分 < {_rp_floor:.2f} (全池后{_rp_meta['pct']:.0%}, "
+          f"n={_rp_meta['n']}, fallback={_rp_meta['fallback']})")
     # 2026-11-26：ES 维与其手工预测源已退役，score_es 权重恒 0，不再计算覆盖让渡。
     print(f"scored: {os.path.basename(scored)} | 板块动量日期: {mom_date} | 板块数: {len(sec_info)} | mode: {args.mode}")
     # v3.2 fix: 原打印引用十维重构时已删除的旧变量(W_NEWS/W_TECH/W_FUND/W_THEME_OLD/W_THEME_NEW/W_SECTOR)

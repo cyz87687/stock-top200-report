@@ -5389,6 +5389,8 @@ def main():
                 s_ep, _ep_hit5, quality=s_quality,
                 is_cyclic=bool(_sus5.get("is_cyclic")), cash_ok=_cash_ok5,
                 q_loss=_qp5_loss, g_q=_gq5, qoq=_qq5, qoq_prev=_qprev5)
+            # 2026-11-30 P0-2：gq_neg_mild / qoq_unconfirmed 是「不降权」留痕，
+            #   禁设 ep_capped=True —— 否则页面显示「估值降权」徽标但实际未降。
             if _ep_note5 and _ep_reason5 in ("q_loss", "gq_neg", "qoq_confirmed", "legacy"):
                 _cap5 = True
                 _EP_CAP_LOG.append(f"{name}({code})[{_ep_reason5}]")
@@ -5560,10 +5562,17 @@ def main():
         #   质量<6/现金红旗/预测陈旧 → 强制「需基本面复核」。enhance/apply_sector/
         #   gen_report 三处覆盖点都调同一模块（禁再各写一份）。
         import rating_policy as _rp
+        # 2026-11-30 P1-c/P0-1/P1-1：极端标记单点计算（growth_factor_b 唯一判据），
+        #   同时供落盘披露与评级复核判据消费（P1-1 极端标记并入需复核）；
+        #   分位阈值由 apply_sector 最终注入（step2 中间态 advice 会被覆盖）。
+        _extreme_flags = _gfb_mod.extreme_growth_review_flags(
+            (_GFB_MAP.get(code) or {}).get("g_q"), cagr3_input, roe_input,
+            growth_raw=sustain_info.get("growth_raw"))
         rating, advice, _review_req = _rp.rate(total, {
             "score_quality": s_quality, "quality_cash_flags": quality_cash_flags,
             "fwd_stale": bool(_fg and _fg.get("stale")),
-            "fwd_stale_soft": bool(_fg and _fg.get("stale_soft"))})
+            "fwd_stale_soft": bool(_fg and _fg.get("stale_soft")),
+            "extreme_review_flags": _extreme_flags})
 
         em = {"S":"🌟","A":"🔥","B":"📊","C":"👀","D":"⚠️"}[rating]
         
@@ -5664,9 +5673,12 @@ def main():
             #   lowbase_growth_cap（禁在 enhance 用 quality_cash_flags 反推，避免口径漂移）。
             "q_ocf_ni": _ocfni_lb,
             "q_accruals": _accr_lb,
-            # 2026-11-29 P1-c：极端增长复核标记（只标记不扣分，供页面披露/研究层跟踪）
-            "extreme_review_flags": _gfb_mod.extreme_growth_review_flags(
-                (_GFB_MAP.get(code) or {}).get("g_q"), cagr3_input, roe_input),
+            # 2026-11-29 P1-c / 2026-11-30 P0-1：极端增长复核标记（只标记不扣分）
+            #   P0-1 新增 growth_raw 入参 → 相对判据 extreme_growth_gap 覆盖
+            #   50%~1000% 中度失真空档（单点增速/CAGR≥3 倍）。判据唯一实现在
+            #   growth_factor_b，此处单点消费，禁在页面重算。
+            "g_q": (_GFB_MAP.get(code) or {}).get("g_q"),
+            "extreme_review_flags": _extreme_flags,
             # v3.0 B2: 同花顺摘要扩容字段(全池可得, 供报告层/护栏/后续因子用)
             "roe": _ths_ex.get("roe"),
             # ⚠️ 2026-10-27 P0：roe 的量纲必须一起落库，否则报告层不知道
