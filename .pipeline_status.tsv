@@ -1,5 +1,32 @@
-step2_stockscorer	0	1		2026-11-29 17:19:57	v5.3重算:P0-a OCFNI传参+gq三档+ep分原因+评级解耦+极端标记
-enhance_scores	0	1		2026-11-29 17:20:03	v5.3:OCFNI+gq三档双装
-apply_sector_momentum	0	1		2026-11-29 17:20:07	
-pick_portfolio	0	1		2026-11-29 17:20:11	
-gen_report	0	1		2026-11-29 17:20:34	
+fetch_top200_sina	0	1		2026-11-30 15:34:59	
+check_data_fresh	0	1		2026-11-30 15:35:11	
+step2_stockscorer	0	1		2026-11-30 15:43:03	
+append_klines_latest	0	1		2026-11-30 15:51:25	
+refresh_kline_meta	0	1		2026-11-30 15:51:37	
+verify_qfq_anchor	4	0		2026-11-30 15:51:47	
+archive_fund_universe	0	1		2026-11-30 15:52:22	
+archive_fwd_snapshot	0	1		2026-11-30 15:52:22	
+generate_ai_assessment	0	1		2026-11-30 15:52:33	
+enhance_scores	0	1		2026-11-30 15:52:48	
+sector_momentum_daily	0	1		2026-11-30 15:55:17	
+apply_sector_momentum	0	1		2026-11-30 15:55:18	
+pick_portfolio	0	1		2026-11-30 15:55:29	
+gen_portfolio_report	0	1		2026-11-30 15:55:29	
+portfolio_risk	0	1		2026-11-30 15:55:30	
+track_recommendations	0	1		2026-11-30 15:56:35	
+portfolio_metrics	0	1		2026-11-30 15:56:36	
+panel_audit	0	1		2026-11-30 15:56:37	
+selfcheck_pipeline	0	1		2026-11-30 15:57:00	
+fetch_focus_list	0	1		2026-11-30 15:57:01	
+fetch_bench	0	1		2026-11-30 15:57:07	
+regime_model	0	1		2026-11-30 15:57:07	
+long_panel_ic	1	0		2026-11-30 15:57:21	
+pick_portfolio	0	1		2026-11-30 15:57:22	
+gen_portfolio_report	0	1		2026-11-30 15:57:22	
+portfolio_risk	0	1		2026-11-30 15:57:22	
+long_panel_ic	1	0		2026-11-30 15:58:10	重跑成功(参数旗标已移除,内部增量)
+long_panel_ic	1	0		2026-11-30 15:58:22	矩阵缺score_size_comb列(结构缺口,同11-25/11-27口径);行情增量本身成功
+factor_eval	1	0		2026-11-30 16:26:09	watchdog降级:29min无进度输出,后台继续跑(同11-26口径)
+gen_report_top200	0	1		2026-11-30 16:26:48	
+orphan_scan	0	1		2026-11-30 16:26:58	
+factor_eval	0	1		2026-11-30 16:28:03	

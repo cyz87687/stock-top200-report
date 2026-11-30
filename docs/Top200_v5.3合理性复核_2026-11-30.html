@@ -1,0 +1,1088 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Top200 v5.3 合理性复核</title><style>
+:root{--ink:#172033;--muted:#64748b;--line:#e2e8f0;--paper:#f5f7fb;--card:#fff;--blue:#2563eb;--red:#c2413b;--amber:#b45309;--green:#15803d}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+.wrap{max-width:1560px;margin:0 auto;padding:28px 26px 56px}.hero{background:linear-gradient(135deg,#102445,#1d477c);color:#fff;border-radius:18px;padding:28px 32px;box-shadow:0 12px 30px #19345b22}
+h1{margin:0 0 8px;font-size:28px}.subtitle{opacity:.85;font-size:14px}.verdict{margin-top:16px;padding:14px 18px;background:#ffffff14;border:1px solid #ffffff30;border-radius:12px;font-size:15px}.verdict b{color:#fde68a}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:18px 0}.metric{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:15px}.metric .v{font-size:24px;font-weight:750;color:#173d70}.metric .l{font-size:12px;color:var(--muted);margin-top:3px}
+section{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:22px 24px;margin-top:18px}h2{font-size:19px;margin:0 0 12px;color:#173d70}h3{font-size:15px;margin:18px 0 8px}.note{background:#fff8e8;border-left:4px solid #d97706;padding:11px 15px;border-radius:8px;color:#7c2d12;font-size:13px}.good{background:#effaf3;border-left-color:#16a34a;color:#14532d}.badbox{background:#fff1f0;border-left-color:#c2413b;color:#7f1d1d}
+table{border-collapse:collapse;width:100%;font-size:12px}th{position:sticky;top:0;background:#edf2f8;color:#334155;text-align:right;padding:9px 7px;border-bottom:2px solid #d8e0eb;white-space:nowrap;z-index:2}td{text-align:right;padding:7px;border-bottom:1px solid #eef1f5;white-space:nowrap}th:nth-child(2),td:nth-child(2){text-align:left}th:nth-child(5),td:nth-child(5),th:nth-child(13),td:nth-child(13),th:nth-child(14),td:nth-child(14){text-align:left}
+tr:hover td{background:#f7faff}.rk{color:#94a3b8}.nm{font-weight:650}.cd{color:#94a3b8;font-weight:400;font-size:11px;margin-left:6px}.tot{font-weight:750;color:#173d70}.sec{color:#475569}.adv{max-width:150px;overflow:hidden;text-overflow:ellipsis}.up{color:var(--red)}.dn{color:var(--green)}
+.tg{display:inline-block;font-size:10px;padding:1px 5px;border-radius:4px;background:#eef2f7;color:#64748b;margin-right:3px}.tg.r{background:#fee2e2;color:#b91c1c}.tg.o{background:#fef3c7;color:#92400e}.tg.b{background:#dbeafe;color:#1d4ed8}.tg.g{background:#dcfce7;color:#166534}
+.scroll{max-height:780px;overflow:auto;border:1px solid var(--line);border-radius:10px}.br{display:flex;align-items:center;gap:10px;margin:5px 0;font-size:12px}.bl{width:110px;text-align:right;color:#475569}.bt{flex:1;background:#eef2f7;border-radius:5px;height:14px;overflow:hidden}.bt i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#1d4ed8)}.bv{width:100px;color:#173d70;font-weight:600}.bv em{color:#94a3b8;font-style:normal;font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.mini{font-size:12px;color:var(--muted)}.kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}.kv b{color:#173d70}
+ol,ul{margin:8px 0;padding-left:20px;font-size:13px}li{margin:5px 0}code{background:#eef2f7;padding:1px 5px;border-radius:4px;font-size:11px}
+</style></head><body><div class="wrap">
+<div class="hero"><h1>v5.3 前 200 名单 · 合理性复核</h1>
+<div class="subtitle">数据截止 2026-11-27 收盘（11-30 为交易日盘中，按纪律不采信盘中数据）｜模型 v5.3-p0p1-hazard-fix｜全池 2087 只 ｜ 本报告仅复核与出报告，未修改生产评分或权重</div>
+<div class="verdict"><b>结论：</b>前 200 在<b>计算层可信</b>（200/200 唯一内核复算零误差），维度暴露方向与权重设定一致；但名单是<b>研究优先级</b>而非买入清单。主要边界：① 极端增速标记空档在中段大面积存在（Top200 中 56 只单点增速/CAGR≥3 却未标记）；② 极端标记 29 只中 18 只未触发复核文案；③ "需复核"标签全池 69% 泛滥（Top200 为 22%）。<b>跨 v5.1/v5.2/v5.3 的 total 禁止直接比较。</b></div></div>
+<div class="grid">
+<div class="metric"><div class="v">200/200</div><div class="l">唯一内核复算一致</div></div>
+<div class="metric"><div class="v">0.000</div><div class="l">最大总分误差</div></div>
+<div class="metric"><div class="v">92.56/66.12</div><div class="l">Top200 总分区间</div></div>
+<div class="metric"><div class="v">44/200</div><div class="l">Top200 需基本面复核</div></div>
+<div class="metric"><div class="v">29</div><div class="l">Top200 极端值标记</div></div>
+<div class="metric"><div class="v">28</div><div class="l">Top200 季节性豁免</div></div>
+</div>
+
+<section><h2>一、结论分层</h2>
+<div class="note good"><b>合理且已验证：</b>① 总分由唯一内核 <code>scoring_core.composite_total_matrix</code> 同源复算，200/200 逐股误差 0（生产 <code>scale_calc.composite_total</code> 保留 2 位）；② 七生效维全部落盘，Top200 中性填分为 0；③ pct_chg 级排序单调，排名可复现；④ 维度均值显著高于全池（成长 +2.83、质量 +3.11、估值 +3.17），排序方向与权重设定（成长 0.20/估值 0.20/质量 0.15/规模 0.20）一致；⑤ P1-b 季节性豁免在 Top200 命中 28 只，避免把单季环比波动误判为恶化。</div>
+<div class="note"><b>不能按字面接受：</b>① 极端增速标记的阈值空档：标记仅覆盖单点增速&gt;1000% 或 CAGR&gt;100%，Top200 有 <b>56 只</b>单点增速/CAGR≥3 倍的中度失真未标记（榜首粤桂股份 growth_raw=18.9% vs CAGR=164.1% 仍拿成长满分）；② 极端标记 29 只中 18 只（62%）未触发复核文案，标记停留在徽标层；③ 全池 1440/2087（69%）被标"需复核"，主因质量分&lt;6 的固定绝对阈值（Top200 中 39 只），标签区分度被稀释；④ 轻微负增长在成长（gq_band 分档）与估值（gq_neg 软降权）两维各扣一次，Top200 有 10 只命中 gq_neg 降权。</div>
+<div class="note badbox"><b>数据与披露边界：</b>scored 快照中 <code>g_q</code> 字段全池 2087/2087 为 None（方式B映射仅存在内存，未落盘）——上轮 Top50 报告展示的 g_q 数值无法从本快照机械复现，故本表改用已落盘的 <code>growth</code>（修正后单季增速）。G5 未过、长面板重建失败、IC 与头部超额方向相反 ⇒ 本清单<b>禁称经验证 alpha</b>，先验权重属产品裁决非 IC 背书，禁按 IC 排权重；跨版本 total 禁比。评级字母（S/A/B/C/D）为数据档位，页面另有分位档，双口径保留。</div>
+</section>
+
+<section><h2>二、完整 Top200（v5.3 total 降序）</h2>
+<div class="mini">基本面维（fund）满分 5，其余展示维满分 10；growth = 修正后单季增速，CAGR3 = 三年复合增速；诊断标签为本次复核结果，不是新增买卖评级。第 200/201 名同为 66.12（并列 2 只），边界名单存在并列不确定性。</div>
+<div class="scroll"><table><thead><tr><th>#</th><th>公司/代码</th><th>总分</th><th>评级</th><th>申万二级</th><th>成长</th><th>质量</th><th>估值</th><th>基本面</th><th>规模/龙头</th><th>单季增速</th><th>CAGR3</th><th>建议</th><th>复核诊断</th></tr></thead><tbody>
+<tr><td class="rk">1</td><td class="nm">粤桂股份<span class="cd">sz000833</span></td>
+<td class="tot">92.56</td><td>S</td><td class="sec">综合Ⅱ</td>
+<td>10.0</td><td>9.41</td>
+<td>9.75</td><td>3.4</td>
+<td>10.0</td><td class="up">+157.2%</td>
+<td>18.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">2</td><td class="nm">孚日股份<span class="cd">sz002083</span></td>
+<td class="tot">89.50</td><td>S</td><td class="sec">纺织制造</td>
+<td>8.51</td><td>7.93</td>
+<td>9.83</td><td>4.8</td>
+<td>9.29</td><td class="up">+129.1%</td>
+<td>40.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">3</td><td class="nm">生益科技<span class="cd">sh600183</span></td>
+<td class="tot">89.24</td><td>S</td><td class="sec">元件</td>
+<td>8.13</td><td>9.32</td>
+<td>8.36</td><td>4.55</td>
+<td>9.83</td><td class="up">+168.1%</td>
+<td>30.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">4</td><td class="nm">巨人网络<span class="cd">sz002558</span></td>
+<td class="tot">87.90</td><td>S</td><td class="sec">游戏Ⅱ</td>
+<td>9.79</td><td>9.13</td>
+<td>9.79</td><td>3.68</td>
+<td>8.96</td><td class="up">+108.7%</td>
+<td>27.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">5</td><td class="nm">协创数据<span class="cd">sz300857</span></td>
+<td class="tot">87.44</td><td>S</td><td class="sec">消费电子</td>
+<td>9.47</td><td>8.1</td>
+<td>8.81</td><td>3.98</td>
+<td>9.63</td><td class="up">+349.0%</td>
+<td>113.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">6</td><td class="nm">亨通光电<span class="cd">sh600487</span></td>
+<td class="tot">87.28</td><td>S</td><td class="sec">通信设备</td>
+<td>6.77</td><td>8.84</td>
+<td>9.22</td><td>4.77</td>
+<td>9.73</td><td class="up">+156.2%</td>
+<td>18.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">7</td><td class="nm">香农芯创<span class="cd">sz300475</span></td>
+<td class="tot">85.81</td><td>S</td><td class="sec">其他电子Ⅱ</td>
+<td>9.66</td><td>8.84</td>
+<td>9.88</td><td>2.01</td>
+<td>9.79</td><td class="up">+176.5%</td>
+<td>26.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">8</td><td class="nm">中际旭创<span class="cd">sz300308</span></td>
+<td class="tot">85.24</td><td>S</td><td class="sec">通信设备</td>
+<td>9.95</td><td>7.72</td>
+<td>8.42</td><td>3.9</td>
+<td>10.0</td><td class="up">+212.1%</td>
+<td>117.8%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">9</td><td class="nm">万辰集团<span class="cd">sz300972</span></td>
+<td class="tot">85.23</td><td>S</td><td class="sec">一般零售</td>
+<td>9.69</td><td>8.57</td>
+<td>9.49</td><td>4.02</td>
+<td>10.0</td><td class="up">+118.3%</td>
+<td>237.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">10</td><td class="nm">恺英网络<span class="cd">sz002517</span></td>
+<td class="tot">85.07</td><td>S</td><td class="sec">游戏Ⅱ</td>
+<td>9.76</td><td>8.99</td>
+<td>9.3</td><td>3.03</td>
+<td>8.96</td><td class="up">+17.8%</td>
+<td>24.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">11</td><td class="nm">冰轮环境<span class="cd">sz000811</span></td>
+<td class="tot">84.62</td><td>A</td><td class="sec">通用设备</td>
+<td>6.54</td><td>9.83</td>
+<td>7.3</td><td>4.71</td>
+<td>9.71</td><td class="up">+45.2%</td>
+<td>11.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">12</td><td class="nm">富特科技<span class="cd">sz301607</span></td>
+<td class="tot">84.50</td><td>A</td><td class="sec">汽车零部件</td>
+<td>9.25</td><td>7.86</td>
+<td>8.83</td><td>4.5</td>
+<td>7.76</td><td class="up">+102.1%</td>
+<td>33.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">13</td><td class="nm">潍柴重机<span class="cd">sz000880</span></td>
+<td class="tot">84.30</td><td>A</td><td class="sec">通用设备</td>
+<td>8.79</td><td>9.42</td>
+<td>7.29</td><td>3.89</td>
+<td>9.24</td><td class="up">+22.7%</td>
+<td>26.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">14</td><td class="nm">金安国纪<span class="cd">sz002636</span></td>
+<td class="tot">84.05</td><td>A</td><td class="sec">元件</td>
+<td>8.0</td><td>8.9</td>
+<td>8.87</td><td>4.37</td>
+<td>7.92</td><td class="up">+690.8%</td>
+<td>232.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">15</td><td class="nm">亚翔集成<span class="cd">sh603929</span></td>
+<td class="tot">83.99</td><td>A</td><td class="sec">专业工程</td>
+<td>8.81</td><td>6.71</td>
+<td>9.25</td><td>3.85</td>
+<td>8.34</td><td class="up">+78.9%</td>
+<td>82.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">16</td><td class="nm">中原内配<span class="cd">sz002448</span></td>
+<td class="tot">83.44</td><td>A</td><td class="sec">汽车零部件</td>
+<td>8.58</td><td>9.25</td>
+<td>9.6</td><td>4.05</td>
+<td>7.5</td><td class="up">+25.9%</td>
+<td>42.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">17</td><td class="nm">山推股份<span class="cd">sz000680</span></td>
+<td class="tot">83.35</td><td>A</td><td class="sec">工程机械</td>
+<td>5.59</td><td>8.63</td>
+<td>9.83</td><td>4.08</td>
+<td>10.0</td><td class="up">+22.2%</td>
+<td>67.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">18</td><td class="nm">乔锋智能<span class="cd">sz301603</span></td>
+<td class="tot">83.16</td><td>A</td><td class="sec">通用设备</td>
+<td>8.61</td><td>7.79</td>
+<td>8.65</td><td>4.48</td>
+<td>8.72</td><td class="up">+61.4%</td>
+<td>22.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">19</td><td class="nm">普冉股份<span class="cd">sh688766</span></td>
+<td class="tot">82.63</td><td>A</td><td class="sec">半导体</td>
+<td>8.0</td><td>8.48</td>
+<td>8.94</td><td>3.22</td>
+<td>8.74</td><td class="up">+287.2%</td>
+<td>70.9%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">20</td><td class="nm">涛涛车业<span class="cd">sz301345</span></td>
+<td class="tot">82.39</td><td>A</td><td class="sec">摩托车及其他</td>
+<td>6.5</td><td>9.07</td>
+<td>7.57</td><td>3.63</td>
+<td>10.0</td><td class="up">+32.4%</td>
+<td>57.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">21</td><td class="nm">广合科技<span class="cd">sz001389</span></td>
+<td class="tot">81.99</td><td>A</td><td class="sec">元件</td>
+<td>8.77</td><td>9.14</td>
+<td>8.24</td><td>3.73</td>
+<td>8.0</td><td class="up">+108.2%</td>
+<td>52.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">22</td><td class="nm">锡业股份<span class="cd">sz000960</span></td>
+<td class="tot">81.84</td><td>A</td><td class="sec">小金属</td>
+<td>5.18</td><td>8.15</td>
+<td>9.76</td><td>4.04</td>
+<td>9.41</td><td class="up">+53.6%</td>
+<td>24.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">23</td><td class="nm">华正新材<span class="cd">sh603186</span></td>
+<td class="tot">81.78</td><td>A</td><td class="sec">元件</td>
+<td>8.61</td><td>9.56</td>
+<td>8.21</td><td>3.86</td>
+<td>6.79</td><td class="up">+269.2%</td>
+<td>63.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">24</td><td class="nm">三环集团<span class="cd">sz300408</span></td>
+<td class="tot">81.60</td><td>A</td><td class="sec">元件</td>
+<td>8.66</td><td>9.04</td>
+<td>6.86</td><td>4.5</td>
+<td>8.79</td><td class="up">+115.8%</td>
+<td>22.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">25</td><td class="nm">睿创微纳<span class="cd">sh688002</span></td>
+<td class="tot">81.57</td><td>A</td><td class="sec">半导体</td>
+<td>8.76</td><td>9.61</td>
+<td>8.24</td><td>3.66</td>
+<td>9.07</td><td class="up">+237.4%</td>
+<td>61.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">26</td><td class="nm">沪电股份<span class="cd">sz002463</span></td>
+<td class="tot">81.16</td><td>A</td><td class="sec">元件</td>
+<td>8.41</td><td>8.22</td>
+<td>7.82</td><td>4.41</td>
+<td>9.57</td><td class="up">+104.5%</td>
+<td>43.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">27</td><td class="nm">安井食品<span class="cd">sh603345</span></td>
+<td class="tot">81.00</td><td>A</td><td class="sec">食品加工</td>
+<td>9.21</td><td>8.76</td>
+<td>8.66</td><td>3.63</td>
+<td>10.0</td><td class="up">+21.1%</td>
+<td>7.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">28</td><td class="nm">永鼎股份<span class="cd">sh600105</span></td>
+<td class="tot">80.77</td><td>A</td><td class="sec">通信设备</td>
+<td>8.46</td><td>9.92</td>
+<td>5.79</td><td>4.29</td>
+<td>7.91</td><td class="up">+130.3%</td>
+<td>45.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">29</td><td class="nm">德明利<span class="cd">sz001309</span></td>
+<td class="tot">80.32</td><td>A</td><td class="sec">半导体</td>
+<td>8.0</td><td>4.8</td>
+<td>9.93</td><td>2.74</td>
+<td>9.71</td><td class="up">+828.8%</td>
+<td>287.5%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">30</td><td class="nm">永和股份<span class="cd">sh605020</span></td>
+<td class="tot">80.09</td><td>A</td><td class="sec">化学制品</td>
+<td>7.8</td><td>8.73</td>
+<td>9.21</td><td>3.65</td>
+<td>8.85</td><td class="up">+78.7%</td>
+<td>28.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">31</td><td class="nm">华光新材<span class="cd">sh688379</span></td>
+<td class="tot">79.66</td><td>A</td><td class="sec">通用设备</td>
+<td>9.62</td><td>5.74</td>
+<td>8.74</td><td>3.58</td>
+<td>7.96</td><td class="up">+73.8%</td>
+<td>463.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">32</td><td class="nm">新易盛<span class="cd">sz300502</span></td>
+<td class="tot">79.57</td><td>A</td><td class="sec">通信设备</td>
+<td>9.64</td><td>5.63</td>
+<td>8.51</td><td>3.47</td>
+<td>9.63</td><td class="up">+76.8%</td>
+<td>129.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">33</td><td class="nm">朗姿股份<span class="cd">sz002612</span></td>
+<td class="tot">79.25</td><td>A</td><td class="sec">服装家纺</td>
+<td>6.96</td><td>7.27</td>
+<td>8.8</td><td>4.24</td>
+<td>9.62</td><td class="up">+51.7%</td>
+<td>522.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">34</td><td class="nm">药明康德<span class="cd">sh603259</span></td>
+<td class="tot">78.94</td><td>A</td><td class="sec">医疗服务</td>
+<td>8.72</td><td>9.06</td>
+<td>8.45</td><td>3.29</td>
+<td>10.0</td><td class="up">+73.0%</td>
+<td>17.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">35</td><td class="nm">兴齐眼药<span class="cd">sz300573</span></td>
+<td class="tot">78.70</td><td>A</td><td class="sec">化学制药</td>
+<td>7.08</td><td>8.77</td>
+<td>9.26</td><td>4.09</td>
+<td>8.24</td><td class="up">+20.1%</td>
+<td>49.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">36</td><td class="nm">深南电路<span class="cd">sz002916</span></td>
+<td class="tot">78.62</td><td>A</td><td class="sec">元件</td>
+<td>7.8</td><td>7.16</td>
+<td>7.33</td><td>4.08</td>
+<td>9.57</td><td class="up">+87.8%</td>
+<td>27.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">37</td><td class="nm">北方铜业<span class="cd">sz000737</span></td>
+<td class="tot">78.17</td><td>A</td><td class="sec">工业金属</td>
+<td>7.93</td><td>7.7</td>
+<td>9.68</td><td>3.26</td>
+<td>6.8</td><td class="up">+130.5%</td>
+<td>8.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">38</td><td class="nm">中孚实业<span class="cd">sh600595</span></td>
+<td class="tot">77.43</td><td>A</td><td class="sec">工业金属</td>
+<td>4.56</td><td>9.68</td>
+<td>9.97</td><td>3.64</td>
+<td>7.2</td><td class="up">+154.0%</td>
+<td>17.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">39</td><td class="nm">首华燃气<span class="cd">sz300483</span></td>
+<td class="tot">77.42</td><td>A</td><td class="sec">燃气Ⅱ</td>
+<td>8.0</td><td>7.0</td>
+<td>9.45</td><td>4.06</td>
+<td>7.02</td><td class="up">+277.8%</td>
+<td>67.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">40</td><td class="nm">会稽山<span class="cd">sh601579</span></td>
+<td class="tot">77.20</td><td>A</td><td class="sec">非白酒</td>
+<td>5.84</td><td>9.76</td>
+<td>6.79</td><td>2.9</td>
+<td>10.0</td><td class="up">+36.1%</td>
+<td>22.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">41</td><td class="nm">天山铝业<span class="cd">sz002532</span></td>
+<td class="tot">76.91</td><td>A</td><td class="sec">工业金属</td>
+<td>3.67</td><td>9.13</td>
+<td>9.92</td><td>3.96</td>
+<td>8.0</td><td class="up">+97.1%</td>
+<td>22.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">42</td><td class="nm">远东传动<span class="cd">sz002406</span></td>
+<td class="tot">76.78</td><td>A</td><td class="sec">汽车零部件</td>
+<td>8.02</td><td>8.82</td>
+<td>8.29</td><td>3.5</td>
+<td>8.97</td><td class="up">+81.4%</td>
+<td>50.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">43</td><td class="nm">思源电气<span class="cd">sz002028</span></td>
+<td class="tot">76.62</td><td>A</td><td class="sec">电网设备</td>
+<td>6.3</td><td>9.23</td>
+<td>7.82</td><td>3.68</td>
+<td>9.78</td><td class="up">+13.7%</td>
+<td>36.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">44</td><td class="nm">润泽科技<span class="cd">sz300442</span></td>
+<td class="tot">76.36</td><td>A</td><td class="sec">通信服务</td>
+<td>7.91</td><td>8.44</td>
+<td>6.73</td><td>3.79</td>
+<td>9.1</td><td class="up">+33.0%</td>
+<td>18.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">45</td><td class="nm">佰维存储<span class="cd">sh688525</span></td>
+<td class="tot">76.35</td><td>A</td><td class="sec">半导体</td>
+<td>8.0</td><td>4.92</td>
+<td>9.92</td><td>2.49</td>
+<td>9.63</td><td class="up">+431.2%</td>
+<td>128.5%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">46</td><td class="nm">科达利<span class="cd">sz002850</span></td>
+<td class="tot">76.32</td><td>A</td><td class="sec">电池</td>
+<td>7.39</td><td>6.61</td>
+<td>8.7</td><td>4.35</td>
+<td>8.78</td><td class="up">+32.6%</td>
+<td>27.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">47</td><td class="nm">赢合科技<span class="cd">sz300457</span></td>
+<td class="tot">75.83</td><td>A</td><td class="sec">电池</td>
+<td>5.49</td><td>9.53</td>
+<td>9.14</td><td>4.18</td>
+<td>6.0</td><td class="up">+54.0%</td>
+<td>3.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">48</td><td class="nm">长芯博创<span class="cd">sz300548</span></td>
+<td class="tot">75.78</td><td>A</td><td class="sec">通信设备</td>
+<td>9.0</td><td>8.89</td>
+<td>5.36</td><td>4.09</td>
+<td>7.37</td><td class="up">+143.6%</td>
+<td>30.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">49</td><td class="nm">天润工业<span class="cd">sz002283</span></td>
+<td class="tot">75.76</td><td>A</td><td class="sec">汽车零部件</td>
+<td>8.87</td><td>5.05</td>
+<td>8.96</td><td>4.12</td>
+<td>7.71</td><td class="up">+30.0%</td>
+<td>18.1%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">50</td><td class="nm">若羽臣<span class="cd">sz003010</span></td>
+<td class="tot">75.62</td><td>A</td><td class="sec">互联网电商</td>
+<td>9.93</td><td>7.9</td>
+<td>7.63</td><td>4.07</td>
+<td>7.27</td><td class="up">+121.1%</td>
+<td>81.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">51</td><td class="nm">三瑞智能<span class="cd">sz301696</span></td>
+<td class="tot">75.47</td><td>A</td><td class="sec">电机Ⅱ</td>
+<td>8.16</td><td>8.81</td>
+<td>5.29</td><td>4.02</td>
+<td>9.64</td><td class="up">+39.7%</td>
+<td>59.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">52</td><td class="nm">达梦数据<span class="cd">sh688692</span></td>
+<td class="tot">75.46</td><td>A</td><td class="sec">软件开发</td>
+<td>8.95</td><td>8.97</td>
+<td>6.68</td><td>3.36</td>
+<td>8.09</td><td class="up">+8.2%</td>
+<td>25.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">53</td><td class="nm">利通电子<span class="cd">sh603629</span></td>
+<td class="tot">75.43</td><td>A</td><td class="sec">消费电子</td>
+<td>5.79</td><td>9.42</td>
+<td>8.48</td><td>3.07</td>
+<td>7.91</td><td class="up">+331.8%</td>
+<td>88.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">54</td><td class="nm">优利德<span class="cd">sh688628</span></td>
+<td class="tot">75.28</td><td>A</td><td class="sec">通用设备</td>
+<td>8.0</td><td>7.99</td>
+<td>7.43</td><td>4.25</td>
+<td>6.95</td><td class="up">+59.9%</td>
+<td>11.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">55</td><td class="nm">杰瑞股份<span class="cd">sz002353</span></td>
+<td class="tot">75.20</td><td>A</td><td class="sec">专用设备</td>
+<td>5.04</td><td>6.22</td>
+<td>7.75</td><td>3.91</td>
+<td>9.92</td><td class="up">+1.4%</td>
+<td>8.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">56</td><td class="nm">敦煌种业<span class="cd">sh600354</span></td>
+<td class="tot">75.05</td><td>A</td><td class="sec">种植业</td>
+<td>8.0</td><td>8.37</td>
+<td>6.0</td><td>3.5</td>
+<td>8.85</td><td class="up">+225.0%</td>
+<td>46.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">57</td><td class="nm">创元科技<span class="cd">sz000551</span></td>
+<td class="tot">74.97</td><td>A</td><td class="sec">环保设备Ⅱ</td>
+<td>5.53</td><td>8.14</td>
+<td>9.05</td><td>4.11</td>
+<td>8.0</td><td class="up">+14.2%</td>
+<td>24.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">58</td><td class="nm">平安电工<span class="cd">sz001359</span></td>
+<td class="tot">74.90</td><td>A</td><td class="sec">塑料</td>
+<td>7.68</td><td>8.61</td>
+<td>5.0</td><td>3.92</td>
+<td>8.57</td><td class="up">+23.4%</td>
+<td>21.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">59</td><td class="nm">浪潮信息<span class="cd">sz000977</span></td>
+<td class="tot">74.35</td><td>A</td><td class="sec">计算机设备</td>
+<td>5.53</td><td>4.17</td>
+<td>9.04</td><td>3.41</td>
+<td>10.0</td><td class="up">+125.5%</td>
+<td>6.2%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">60</td><td class="nm">天华新能<span class="cd">sz300390</span></td>
+<td class="tot">74.13</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>9.44</td>
+<td>9.76</td><td>3.8</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-71.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">61</td><td class="nm">唯科科技<span class="cd">sz301196</span></td>
+<td class="tot">74.09</td><td>A</td><td class="sec">塑料</td>
+<td>8.0</td><td>7.81</td>
+<td>6.53</td><td>4.04</td>
+<td>7.18</td><td class="up">+12.2%</td>
+<td>23.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">62</td><td class="nm">江西铜业<span class="cd">sh600362</span></td>
+<td class="tot">74.01</td><td>A</td><td class="sec">工业金属</td>
+<td>1.56</td><td>9.18</td>
+<td>9.86</td><td>3.04</td>
+<td>9.8</td><td class="up">+63.6%</td>
+<td>19.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">63</td><td class="nm">科泰电源<span class="cd">sz300153</span></td>
+<td class="tot">73.97</td><td>A</td><td class="sec">其他电源设备Ⅱ</td>
+<td>8.0</td><td>9.4</td>
+<td>5.86</td><td>4.92</td>
+<td>7.42</td><td class="up">+237.5%</td>
+<td>51.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">64</td><td class="nm">胜宏科技<span class="cd">sz300476</span></td>
+<td class="tot">73.86</td><td>A</td><td class="sec">元件</td>
+<td>5.66</td><td>8.07</td>
+<td>7.57</td><td>3.89</td>
+<td>9.3</td><td class="up">+13.7%</td>
+<td>78.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">65</td><td class="nm">绿联科技<span class="cd">sz301606</span></td>
+<td class="tot">73.82</td><td>A</td><td class="sec">消费电子</td>
+<td>7.17</td><td>9.97</td>
+<td>7.49</td><td>3.89</td>
+<td>8.72</td><td class="up">+54.7%</td>
+<td>31.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">66</td><td class="nm">捷捷微电<span class="cd">sz300623</span></td>
+<td class="tot">73.80</td><td>A</td><td class="sec">半导体</td>
+<td>6.69</td><td>8.83</td>
+<td>7.38</td><td>4.45</td>
+<td>7.64</td><td class="up">+70.6%</td>
+<td>16.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">67</td><td class="nm">中科曙光<span class="cd">sh603019</span></td>
+<td class="tot">73.73</td><td>A</td><td class="sec">计算机设备</td>
+<td>9.23</td><td>6.45</td>
+<td>6.15</td><td>3.92</td>
+<td>9.54</td><td class="up">+105.0%</td>
+<td>16.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">68</td><td class="nm">商络电子<span class="cd">sz300975</span></td>
+<td class="tot">73.62</td><td>A</td><td class="sec">元件</td>
+<td>8.0</td><td>3.17</td>
+<td>9.5</td><td>3.8</td>
+<td>8.08</td><td class="up">+199.2%</td>
+<td>35.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">69</td><td class="nm">豫光金铅<span class="cd">sh600531</span></td>
+<td class="tot">73.60</td><td>A</td><td class="sec">工业金属</td>
+<td>7.16</td><td>3.02</td>
+<td>9.64</td><td>3.99</td>
+<td>7.72</td><td class="up">+29.4%</td>
+<td>27.1%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">70</td><td class="nm">海博思创<span class="cd">sh688411</span></td>
+<td class="tot">73.47</td><td>A</td><td class="sec">其他电源设备Ⅱ</td>
+<td>7.6</td><td>4.59</td>
+<td>8.79</td><td>3.94</td>
+<td>10.0</td><td class="up">+105.3%</td>
+<td>90.5%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">71</td><td class="nm">蓝特光学<span class="cd">sh688127</span></td>
+<td class="tot">73.41</td><td>A</td><td class="sec">光学光电子</td>
+<td>7.47</td><td>8.94</td>
+<td>7.16</td><td>3.48</td>
+<td>7.5</td><td class="up">+72.8%</td>
+<td>122.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">72</td><td class="nm">航宇科技<span class="cd">sh688239</span></td>
+<td class="tot">73.41</td><td>A</td><td class="sec">航空装备Ⅱ</td>
+<td>6.0</td><td>9.44</td>
+<td>7.12</td><td>4.29</td>
+<td>6.0</td><td class="up">+35.9%</td>
+<td>0.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">73</td><td class="nm">扬杰科技<span class="cd">sz300373</span></td>
+<td class="tot">73.34</td><td>A</td><td class="sec">半导体</td>
+<td>5.97</td><td>6.96</td>
+<td>8.06</td><td>4.16</td>
+<td>8.77</td><td class="up">+37.9%</td>
+<td>5.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">74</td><td class="nm">赛分科技<span class="cd">sh688758</span></td>
+<td class="tot">73.33</td><td>A</td><td class="sec">化学制药</td>
+<td>8.78</td><td>9.3</td>
+<td>5.93</td><td>2.76</td>
+<td>7.21</td><td class="up">+89.0%</td>
+<td>41.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">75</td><td class="nm">蔚蓝锂芯<span class="cd">sz002245</span></td>
+<td class="tot">73.31</td><td>A</td><td class="sec">电池</td>
+<td>6.55</td><td>4.31</td>
+<td>8.97</td><td>4.18</td>
+<td>6.93</td><td class="up">+48.0%</td>
+<td>34.4%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">76</td><td class="nm">华测检测<span class="cd">sz300012</span></td>
+<td class="tot">73.12</td><td>A</td><td class="sec">专业服务</td>
+<td>7.94</td><td>8.73</td>
+<td>8.12</td><td>2.29</td>
+<td>10.0</td><td class="up">+19.1%</td>
+<td>6.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">77</td><td class="nm">海安集团<span class="cd">sz001233</span></td>
+<td class="tot">73.04</td><td>A</td><td class="sec">汽车零部件</td>
+<td>6.78</td><td>7.06</td>
+<td>8.86</td><td>3.27</td>
+<td>6.25</td><td class="dn">-32.2%</td>
+<td>18.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">78</td><td class="nm">杰普特<span class="cd">sh688025</span></td>
+<td class="tot">73.00</td><td>A</td><td class="sec">自动化设备</td>
+<td>9.38</td><td>7.62</td>
+<td>5.15</td><td>4.09</td>
+<td>8.04</td><td class="up">+112.9%</td>
+<td>70.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">79</td><td class="nm">天赐材料<span class="cd">sz002709</span></td>
+<td class="tot">73.00</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>9.74</td>
+<td>9.73</td><td>3.54</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-37.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">80</td><td class="nm">西部矿业<span class="cd">sh601168</span></td>
+<td class="tot">72.96</td><td>A</td><td class="sec">工业金属</td>
+<td>4.08</td><td>9.0</td>
+<td>9.84</td><td>4.0</td>
+<td>6.0</td><td class="up">+118.8%</td>
+<td>3.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">81</td><td class="nm">中电港<span class="cd">sz001287</span></td>
+<td class="tot">72.73</td><td>A</td><td class="sec">其他电子Ⅱ</td>
+<td>8.0</td><td>0.0</td>
+<td>9.61</td><td>4.71</td>
+<td>9.79</td><td class="up">+146.5%</td>
+<td>14.6%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">82</td><td class="nm">闰土股份<span class="cd">sz002440</span></td>
+<td class="tot">72.73</td><td>A</td><td class="sec">化学制品</td>
+<td>5.0</td><td>7.91</td>
+<td>9.71</td><td>4.49</td>
+<td>5.0</td><td class="up">+346.6%</td>
+<td>-5.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">83</td><td class="nm">芯碁微装<span class="cd">sh688630</span></td>
+<td class="tot">72.70</td><td>A</td><td class="sec">专用设备</td>
+<td>9.74</td><td>7.91</td>
+<td>4.76</td><td>3.9</td>
+<td>7.66</td><td class="up">+135.9%</td>
+<td>33.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">84</td><td class="nm">泛微网络<span class="cd">sh603039</span></td>
+<td class="tot">72.66</td><td>A</td><td class="sec">软件开发</td>
+<td>4.68</td><td>9.49</td>
+<td>7.77</td><td>3.97</td>
+<td>8.82</td><td class="up">+110.6%</td>
+<td>29.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">85</td><td class="nm">富祥股份<span class="cd">sz300497</span></td>
+<td class="tot">72.60</td><td>A</td><td class="sec">化学制药</td>
+<td>5.0</td><td>8.25</td>
+<td>8.98</td><td>4.47</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">86</td><td class="nm">君正股份<span class="cd">sz300223</span></td>
+<td class="tot">72.47</td><td>A</td><td class="sec">半导体</td>
+<td>5.0</td><td>9.59</td>
+<td>8.99</td><td>4.68</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-25.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">87</td><td class="nm">深信服<span class="cd">sz300454</span></td>
+<td class="tot">72.43</td><td>A</td><td class="sec">软件开发</td>
+<td>8.0</td><td>9.95</td>
+<td>4.96</td><td>2.27</td>
+<td>9.78</td><td class="up">+222.2%</td>
+<td>44.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">88</td><td class="nm">博迁新材<span class="cd">sh605376</span></td>
+<td class="tot">72.42</td><td>A</td><td class="sec">能源金属</td>
+<td>8.0</td><td>7.89</td>
+<td>4.98</td><td>4.14</td>
+<td>6.38</td><td class="up">+54.4%</td>
+<td>11.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">89</td><td class="nm">高能时代<span class="cd">sh603588</span></td>
+<td class="tot">72.41</td><td>A</td><td class="sec">环境治理</td>
+<td>8.88</td><td>0.0</td>
+<td>7.7</td><td>3.43</td>
+<td>9.64</td><td class="up">+91.6%</td>
+<td>6.5%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">90</td><td class="nm">佛塑科技<span class="cd">sz000973</span></td>
+<td class="tot">72.41</td><td>A</td><td class="sec">塑料</td>
+<td>5.0</td><td>9.33</td>
+<td>8.28</td><td>4.44</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-3.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">91</td><td class="nm">大连电瓷<span class="cd">sz002606</span></td>
+<td class="tot">72.39</td><td>A</td><td class="sec">电网设备</td>
+<td>6.0</td><td>9.32</td>
+<td>9.42</td><td>3.9</td>
+<td>5.23</td><td class="up">+119.5%</td>
+<td>3.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">92</td><td class="nm">风华高科<span class="cd">sz000636</span></td>
+<td class="tot">72.34</td><td>A</td><td class="sec">元件</td>
+<td>6.97</td><td>9.23</td>
+<td>5.66</td><td>3.74</td>
+<td>6.87</td><td class="up">+174.1%</td>
+<td>66.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">93</td><td class="nm">厦门钨业<span class="cd">sh600549</span></td>
+<td class="tot">72.27</td><td>A</td><td class="sec">小金属</td>
+<td>8.0</td><td>0.0</td>
+<td>9.16</td><td>3.8</td>
+<td>10.0</td><td class="up">+76.4%</td>
+<td>21.0%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">94</td><td class="nm">道恩股份<span class="cd">sz002838</span></td>
+<td class="tot">72.25</td><td>A</td><td class="sec">塑料</td>
+<td>8.0</td><td>6.79</td>
+<td>7.46</td><td>3.76</td>
+<td>8.59</td><td class="up">+136.7%</td>
+<td>11.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">95</td><td class="nm">融捷股份<span class="cd">sz002192</span></td>
+<td class="tot">71.95</td><td>A</td><td class="sec">能源金属</td>
+<td>5.0</td><td>9.65</td>
+<td>9.91</td><td>3.13</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-53.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">96</td><td class="nm">长川科技<span class="cd">sz300604</span></td>
+<td class="tot">71.87</td><td>A</td><td class="sec">半导体</td>
+<td>7.96</td><td>9.89</td>
+<td>5.0</td><td>3.71</td>
+<td>8.74</td><td class="up">+117.7%</td>
+<td>46.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">97</td><td class="nm">中钨高新<span class="cd">sz000657</span></td>
+<td class="tot">71.86</td><td>A</td><td class="sec">小金属</td>
+<td>8.0</td><td>4.21</td>
+<td>7.98</td><td>3.18</td>
+<td>8.53</td><td class="up">+191.2%</td>
+<td>32.5%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">98</td><td class="nm">奕瑞科技<span class="cd">sh688301</span></td>
+<td class="tot">71.86</td><td>A</td><td class="sec">医疗器械</td>
+<td>9.25</td><td>3.74</td>
+<td>7.35</td><td>4.09</td>
+<td>8.52</td><td class="up">+23.2%</td>
+<td>6.2%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">99</td><td class="nm">仙坛股份<span class="cd">sz002746</span></td>
+<td class="tot">71.78</td><td>A</td><td class="sec">养殖业</td>
+<td>8.0</td><td>2.0</td>
+<td>9.11</td><td>4.07</td>
+<td>7.14</td><td class="up">+43.1%</td>
+<td>43.1%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">100</td><td class="nm">潮宏基<span class="cd">sz002345</span></td>
+<td class="tot">71.72</td><td>A</td><td class="sec">饰品</td>
+<td>2.74</td><td>9.48</td>
+<td>7.78</td><td>4.1</td>
+<td>10.0</td><td class="up">+68.5%</td>
+<td>42.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">101</td><td class="nm">焦点科技<span class="cd">sz002315</span></td>
+<td class="tot">71.64</td><td>A</td><td class="sec">互联网电商</td>
+<td>8.54</td><td>7.67</td>
+<td>8.44</td><td>3.36</td>
+<td>7.28</td><td class="up">+2.8%</td>
+<td>20.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">102</td><td class="nm">合合信息<span class="cd">sh688615</span></td>
+<td class="tot">71.49</td><td>A</td><td class="sec">软件开发</td>
+<td>7.93</td><td>7.64</td>
+<td>6.37</td><td>4.03</td>
+<td>8.38</td><td class="up">+10.1%</td>
+<td>14.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">103</td><td class="nm">振华股份<span class="cd">sh603067</span></td>
+<td class="tot">71.47</td><td>A</td><td class="sec">化学原料</td>
+<td>4.0</td><td>9.79</td>
+<td>6.0</td><td>2.55</td>
+<td>9.69</td><td class="dn">-5.2%</td>
+<td>7.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">104</td><td class="nm">中天科技<span class="cd">sh600522</span></td>
+<td class="tot">71.44</td><td>A</td><td class="sec">通信设备</td>
+<td>5.0</td><td>9.69</td>
+<td>8.92</td><td>4.26</td>
+<td>5.0</td><td class="up">+76.9%</td>
+<td>-4.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">105</td><td class="nm">海辰药业<span class="cd">sz300584</span></td>
+<td class="tot">71.43</td><td>A</td><td class="sec">化学制药</td>
+<td>8.49</td><td>2.54</td>
+<td>7.0</td><td>3.62</td>
+<td>9.76</td><td class="up">+125.8%</td>
+<td>24.2%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">106</td><td class="nm">盛弘股份<span class="cd">sz300693</span></td>
+<td class="tot">71.14</td><td>A</td><td class="sec">其他电源设备Ⅱ</td>
+<td>6.06</td><td>8.55</td>
+<td>8.93</td><td>3.86</td>
+<td>7.14</td><td class="up">+37.4%</td>
+<td>29.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">107</td><td class="nm">飞南资源<span class="cd">sz301500</span></td>
+<td class="tot">71.14</td><td>A</td><td class="sec">环境治理</td>
+<td>8.0</td><td>0.0</td>
+<td>7.85</td><td>3.93</td>
+<td>9.64</td><td class="up">+162.0%</td>
+<td>20.8%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">108</td><td class="nm">哈药股份<span class="cd">sh600664</span></td>
+<td class="tot">71.13</td><td>A</td><td class="sec">化学制药</td>
+<td>4.13</td><td>6.92</td>
+<td>8.4</td><td>2.97</td>
+<td>9.25</td><td class="up">+83.2%</td>
+<td>10.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">109</td><td class="nm">日上集团<span class="cd">sz002593</span></td>
+<td class="tot">71.05</td><td>A</td><td class="sec">专业工程</td>
+<td>5.08</td><td>9.1</td>
+<td>8.71</td><td>3.2</td>
+<td>6.62</td><td class="up">+66.6%</td>
+<td>247.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">110</td><td class="nm">兆易创新<span class="cd">sh603986</span></td>
+<td class="tot">70.91</td><td>A</td><td class="sec">半导体</td>
+<td>5.0</td><td>9.77</td>
+<td>9.12</td><td>3.02</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-8.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">111</td><td class="nm">昊华科技<span class="cd">sh600378</span></td>
+<td class="tot">70.74</td><td>A</td><td class="sec">化学制品</td>
+<td>4.0</td><td>9.26</td>
+<td>6.09</td><td>3.08</td>
+<td>9.81</td><td class="up">+11.7%</td>
+<td>14.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">112</td><td class="nm">西藏珠峰<span class="cd">sh600338</span></td>
+<td class="tot">70.62</td><td>A</td><td class="sec">工业金属</td>
+<td>6.0</td><td>8.59</td>
+<td>9.36</td><td>3.91</td>
+<td>3.77</td><td class="up">+31.8%</td>
+<td>3.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">113</td><td class="nm">亚太股份<span class="cd">sz002284</span></td>
+<td class="tot">70.54</td><td>A</td><td class="sec">汽车零部件</td>
+<td>4.51</td><td>4.78</td>
+<td>9.62</td><td>4.3</td>
+<td>8.34</td><td class="up">+38.4%</td>
+<td>134.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">114</td><td class="nm">长鑫科技<span class="cd">sh688825</span></td>
+<td class="tot">70.53</td><td>A</td><td class="sec">半导体</td>
+<td>5.0</td><td>9.0</td>
+<td>9.05</td><td>3.95</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">115</td><td class="nm">宏和科技<span class="cd">sh603256</span></td>
+<td class="tot">70.52</td><td>A</td><td class="sec">玻璃玻纤</td>
+<td>8.0</td><td>9.58</td>
+<td>4.18</td><td>4.41</td>
+<td>5.0</td><td class="up">+476.1%</td>
+<td>198.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">116</td><td class="nm">澜起科技<span class="cd">sh688008</span></td>
+<td class="tot">70.51</td><td>A</td><td class="sec">半导体</td>
+<td>5.96</td><td>9.15</td>
+<td>4.92</td><td>3.93</td>
+<td>8.88</td><td class="up">+58.6%</td>
+<td>31.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">117</td><td class="nm">恩捷股份<span class="cd">sz002812</span></td>
+<td class="tot">70.42</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>9.08</td>
+<td>8.72</td><td>4.14</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-69.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">118</td><td class="nm">金房能源<span class="cd">sz001210</span></td>
+<td class="tot">70.41</td><td>A</td><td class="sec">电力</td>
+<td>7.86</td><td>4.24</td>
+<td>6.0</td><td>2.3</td>
+<td>9.99</td><td class="up">+7.7%</td>
+<td>20.8%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">119</td><td class="nm">鹏欣资源<span class="cd">sh600490</span></td>
+<td class="tot">70.40</td><td>A</td><td class="sec">工业金属</td>
+<td>5.0</td><td>9.03</td>
+<td>8.43</td><td>3.73</td>
+<td>5.0</td><td class="up">+68.9%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">120</td><td class="nm">潍柴动力<span class="cd">sz000338</span></td>
+<td class="tot">70.39</td><td>A</td><td class="sec">汽车零部件</td>
+<td>5.1</td><td>4.36</td>
+<td>9.11</td><td>3.94</td>
+<td>10.0</td><td class="up">+17.1%</td>
+<td>43.3%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">121</td><td class="nm">亚钾国际<span class="cd">sz000893</span></td>
+<td class="tot">70.34</td><td>A</td><td class="sec">农化制品</td>
+<td>5.0</td><td>8.52</td>
+<td>9.6</td><td>3.57</td>
+<td>5.0</td><td class="up">+42.5%</td>
+<td>-2.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">122</td><td class="nm">中金黄金<span class="cd">sh600489</span></td>
+<td class="tot">70.27</td><td>A</td><td class="sec">贵金属</td>
+<td>3.82</td><td>7.52</td>
+<td>7.55</td><td>3.68</td>
+<td>9.0</td><td class="up">+34.6%</td>
+<td>43.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">123</td><td class="nm">鸿路钢构<span class="cd">sz002541</span></td>
+<td class="tot">70.24</td><td>A</td><td class="sec">专业工程</td>
+<td>5.0</td><td>8.2</td>
+<td>9.07</td><td>4.3</td>
+<td>5.0</td><td class="up">+81.3%</td>
+<td>-22.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">124</td><td class="nm">博士眼镜<span class="cd">sz300622</span></td>
+<td class="tot">70.20</td><td>A</td><td class="sec">专业连锁Ⅱ</td>
+<td>8.08</td><td>6.63</td>
+<td>6.7</td><td>4.18</td>
+<td>8.61</td><td class="up">+30.2%</td>
+<td>25.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">125</td><td class="nm">金海通<span class="cd">sh603061</span></td>
+<td class="tot">70.19</td><td>A</td><td class="sec">半导体</td>
+<td>6.0</td><td>9.56</td>
+<td>6.0</td><td>3.93</td>
+<td>5.38</td><td class="up">+119.5%</td>
+<td>3.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">126</td><td class="nm">鹏辉能源<span class="cd">sz300438</span></td>
+<td class="tot">69.95</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>7.21</td>
+<td>9.39</td><td>4.01</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-44.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">127</td><td class="nm">新疆众和<span class="cd">sh600888</span></td>
+<td class="tot">69.93</td><td>A</td><td class="sec">工业金属</td>
+<td>4.33</td><td>7.49</td>
+<td>9.48</td><td>4.49</td>
+<td>5.0</td><td class="up">+61.7%</td>
+<td>-25.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">128</td><td class="nm">星华新材<span class="cd">sz301077</span></td>
+<td class="tot">69.91</td><td>A</td><td class="sec">化学制品</td>
+<td>8.0</td><td>6.92</td>
+<td>7.32</td><td>2.24</td>
+<td>9.87</td><td class="dn">-12.2%</td>
+<td>10.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">129</td><td class="nm">中熔电气<span class="cd">sz301031</span></td>
+<td class="tot">69.89</td><td>A</td><td class="sec">其他电子Ⅱ</td>
+<td>7.81</td><td>5.26</td>
+<td>8.58</td><td>3.81</td>
+<td>7.36</td><td class="up">+68.3%</td>
+<td>39.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">130</td><td class="nm">永兴材料<span class="cd">sz002756</span></td>
+<td class="tot">69.88</td><td>A</td><td class="sec">能源金属</td>
+<td>5.0</td><td>9.17</td>
+<td>9.53</td><td>3.83</td>
+<td>5.0</td><td class="up">+180.6%</td>
+<td>-54.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">131</td><td class="nm">圣晖集成<span class="cd">sh603163</span></td>
+<td class="tot">69.88</td><td>A</td><td class="sec">专业工程</td>
+<td>3.57</td><td>8.06</td>
+<td>7.92</td><td>4.95</td>
+<td>5.42</td><td class="up">+59.4%</td>
+<td>10.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">132</td><td class="nm">新宙邦<span class="cd">sz300037</span></td>
+<td class="tot">69.86</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>9.21</td>
+<td>8.77</td><td>4.08</td>
+<td>5.0</td><td class="up">+115.6%</td>
+<td>-14.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">133</td><td class="nm">剑桥科技<span class="cd">sh603083</span></td>
+<td class="tot">69.75</td><td>A</td><td class="sec">通信设备</td>
+<td>8.0</td><td>2.57</td>
+<td>5.51</td><td>4.6</td>
+<td>8.09</td><td class="up">+156.8%</td>
+<td>18.7%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">134</td><td class="nm">金诚信<span class="cd">sh603979</span></td>
+<td class="tot">69.69</td><td>A</td><td class="sec">工业金属</td>
+<td>3.04</td><td>8.02</td>
+<td>9.72</td><td>3.77</td>
+<td>6.4</td><td class="up">+41.7%</td>
+<td>55.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">135</td><td class="nm">天齐锂业<span class="cd">sz002466</span></td>
+<td class="tot">69.65</td><td>A</td><td class="sec">能源金属</td>
+<td>5.0</td><td>9.26</td>
+<td>9.78</td><td>2.99</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-75.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">136</td><td class="nm">株冶集团<span class="cd">sh600961</span></td>
+<td class="tot">69.58</td><td>A</td><td class="sec">工业金属</td>
+<td>4.31</td><td>8.92</td>
+<td>7.95</td><td>3.19</td>
+<td>6.4</td><td class="up">+149.8%</td>
+<td>157.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">137</td><td class="nm">应流股份<span class="cd">sh603308</span></td>
+<td class="tot">69.55</td><td>A</td><td class="sec">通用设备</td>
+<td>7.81</td><td>3.51</td>
+<td>5.75</td><td>4.0</td>
+<td>8.68</td><td class="up">+27.7%</td>
+<td>12.1%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">138</td><td class="nm">精达股份<span class="cd">sh600577</span></td>
+<td class="tot">69.44</td><td>A</td><td class="sec">电网设备</td>
+<td>6.74</td><td>2.59</td>
+<td>8.49</td><td>2.91</td>
+<td>9.32</td><td class="up">+13.5%</td>
+<td>19.0%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">139</td><td class="nm">华盛锂电<span class="cd">sh688353</span></td>
+<td class="tot">69.41</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>7.23</td>
+<td>9.35</td><td>3.59</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">140</td><td class="nm">中国巨石<span class="cd">sh600176</span></td>
+<td class="tot">69.27</td><td>A</td><td class="sec">玻璃玻纤</td>
+<td>5.0</td><td>9.02</td>
+<td>8.86</td><td>4.13</td>
+<td>5.0</td><td class="up">+103.4%</td>
+<td>-7.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">141</td><td class="nm">焦作万方<span class="cd">sz000612</span></td>
+<td class="tot">69.27</td><td>A</td><td class="sec">工业金属</td>
+<td>2.76</td><td>9.53</td>
+<td>9.99</td><td>3.83</td>
+<td>4.8</td><td class="up">+91.2%</td>
+<td>63.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span></td></tr><tr><td class="rk">142</td><td class="nm">常熟银行<span class="cd">sh601128</span></td>
+<td class="tot">69.24</td><td>A</td><td class="sec">农商行Ⅱ</td>
+<td>6.31</td><td>1.88</td>
+<td>9.98</td><td>3.25</td>
+<td>10.0</td><td class="up">+5.7%</td>
+<td>15.3%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">143</td><td class="nm">日联科技<span class="cd">sh688531</span></td>
+<td class="tot">69.22</td><td>A</td><td class="sec">专用设备</td>
+<td>8.63</td><td>7.26</td>
+<td>5.31</td><td>3.28</td>
+<td>6.62</td><td class="up">+82.8%</td>
+<td>35.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">144</td><td class="nm">江波龙<span class="cd">sz301308</span></td>
+<td class="tot">69.20</td><td>A</td><td class="sec">半导体</td>
+<td>8.0</td><td>0.0</td>
+<td>9.94</td><td>1.95</td>
+<td>9.9</td><td class="up">+670.5%</td>
+<td>224.2%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">145</td><td class="nm">诺 普 信<span class="cd">sz002215</span></td>
+<td class="tot">69.19</td><td>A</td><td class="sec">种植业</td>
+<td>7.66</td><td>4.5</td>
+<td>6.0</td><td>2.74</td>
+<td>8.75</td><td class="up">+1.8%</td>
+<td>39.4%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">146</td><td class="nm">生益电子<span class="cd">sh688183</span></td>
+<td class="tot">69.15</td><td>A</td><td class="sec">元件</td>
+<td>6.67</td><td>8.96</td>
+<td>6.77</td><td>3.61</td>
+<td>8.52</td><td class="up">+71.6%</td>
+<td>75.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">147</td><td class="nm">同飞股份<span class="cd">sz300990</span></td>
+<td class="tot">69.08</td><td>A</td><td class="sec">通用设备</td>
+<td>7.11</td><td>7.59</td>
+<td>5.79</td><td>3.87</td>
+<td>8.34</td><td class="up">+16.1%</td>
+<td>33.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">148</td><td class="nm">东芯股份<span class="cd">sh688110</span></td>
+<td class="tot">68.91</td><td>A</td><td class="sec">半导体</td>
+<td>5.0</td><td>7.44</td>
+<td>8.41</td><td>3.98</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">149</td><td class="nm">沃尔核材<span class="cd">sz002130</span></td>
+<td class="tot">68.79</td><td>A</td><td class="sec">其他电子Ⅱ</td>
+<td>4.47</td><td>7.54</td>
+<td>9.09</td><td>2.58</td>
+<td>8.34</td><td class="up">+7.0%</td>
+<td>24.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">150</td><td class="nm">亚宝药业<span class="cd">sh600351</span></td>
+<td class="tot">68.78</td><td>A</td><td class="sec">中药Ⅱ</td>
+<td>3.01</td><td>8.36</td>
+<td>9.23</td><td>4.48</td>
+<td>5.71</td><td class="up">+30.5%</td>
+<td>38.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">151</td><td class="nm">世纪华通<span class="cd">sz002602</span></td>
+<td class="tot">68.74</td><td>A</td><td class="sec">游戏Ⅱ</td>
+<td>5.0</td><td>8.38</td>
+<td>9.69</td><td>3.53</td>
+<td>5.0</td><td class="up">+49.1%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">152</td><td class="nm">鼎泰高科<span class="cd">sz301377</span></td>
+<td class="tot">68.66</td><td>A</td><td class="sec">通用设备</td>
+<td>9.94</td><td>2.54</td>
+<td>4.75</td><td>3.33</td>
+<td>9.34</td><td class="up">+173.2%</td>
+<td>25.3%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">153</td><td class="nm">华勤技术<span class="cd">sh603296</span></td>
+<td class="tot">68.60</td><td>A</td><td class="sec">消费电子</td>
+<td>5.49</td><td>6.34</td>
+<td>7.65</td><td>3.55</td>
+<td>10.0</td><td class="up">+15.5%</td>
+<td>20.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">154</td><td class="nm">赛维时代<span class="cd">sz301381</span></td>
+<td class="tot">68.47</td><td>A</td><td class="sec">互联网电商</td>
+<td>9.04</td><td>3.18</td>
+<td>7.06</td><td>3.75</td>
+<td>8.63</td><td class="up">+15.5%</td>
+<td>15.1%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">155</td><td class="nm">中矿资源<span class="cd">sz002738</span></td>
+<td class="tot">68.40</td><td>A</td><td class="sec">小金属</td>
+<td>4.19</td><td>8.0</td>
+<td>9.51</td><td>3.82</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-49.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">156</td><td class="nm">新乡化纤<span class="cd">sz000949</span></td>
+<td class="tot">68.39</td><td>A</td><td class="sec">化学纤维</td>
+<td>5.0</td><td>6.98</td>
+<td>9.29</td><td>3.41</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">157</td><td class="nm">仕佳光子<span class="cd">sh688313</span></td>
+<td class="tot">68.38</td><td>A</td><td class="sec">通信设备</td>
+<td>9.12</td><td>4.53</td>
+<td>4.92</td><td>4.09</td>
+<td>7.18</td><td class="up">+95.3%</td>
+<td>111.4%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg o">极端值标记</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">158</td><td class="nm">长飞光纤<span class="cd">sh601869</span></td>
+<td class="tot">68.38</td><td>A</td><td class="sec">通信设备</td>
+<td>5.0</td><td>9.47</td>
+<td>7.09</td><td>3.62</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-19.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">159</td><td class="nm">富临精工<span class="cd">sz300432</span></td>
+<td class="tot">68.37</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>9.82</td>
+<td>7.48</td><td>4.78</td>
+<td>5.0</td><td class="up">+138.8%</td>
+<td>-16.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">160</td><td class="nm">创世纪<span class="cd">sz300083</span></td>
+<td class="tot">68.09</td><td>A</td><td class="sec">自动化设备</td>
+<td>8.17</td><td>0.0</td>
+<td>8.14</td><td>4.13</td>
+<td>9.38</td><td class="up">+70.1%</td>
+<td>23.6%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">161</td><td class="nm">皓元医药<span class="cd">sh688131</span></td>
+<td class="tot">68.09</td><td>A</td><td class="sec">医疗服务</td>
+<td>8.26</td><td>9.47</td>
+<td>4.78</td><td>3.97</td>
+<td>7.12</td><td class="up">+29.4%</td>
+<td>16.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">162</td><td class="nm">吉比特<span class="cd">sh603444</span></td>
+<td class="tot">68.09</td><td>A</td><td class="sec">游戏Ⅱ</td>
+<td>4.0</td><td>8.93</td>
+<td>7.63</td><td>3.19</td>
+<td>8.34</td><td class="up">+29.3%</td>
+<td>5.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">163</td><td class="nm">诺瓦星云<span class="cd">sz301589</span></td>
+<td class="tot">67.99</td><td>A</td><td class="sec">计算机设备</td>
+<td>6.63</td><td>8.02</td>
+<td>8.12</td><td>2.6</td>
+<td>8.91</td><td class="up">+8.7%</td>
+<td>23.4%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">164</td><td class="nm">方盛制药<span class="cd">sh603998</span></td>
+<td class="tot">67.92</td><td>A</td><td class="sec">中药Ⅱ</td>
+<td>6.11</td><td>9.11</td>
+<td>9.13</td><td>4.06</td>
+<td>5.0</td><td class="up">+24.3%</td>
+<td>32.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">165</td><td class="nm">大族激光<span class="cd">sz002008</span></td>
+<td class="tot">67.83</td><td>A</td><td class="sec">自动化设备</td>
+<td>5.0</td><td>7.02</td>
+<td>8.78</td><td>3.57</td>
+<td>5.0</td><td class="up">+304.9%</td>
+<td>-6.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">166</td><td class="nm">汉朔科技<span class="cd">sz301275</span></td>
+<td class="tot">67.79</td><td>A</td><td class="sec">其他电子Ⅱ</td>
+<td>8.03</td><td>7.52</td>
+<td>7.2</td><td>3.4</td>
+<td>7.08</td><td class="up">+17.6%</td>
+<td>28.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">167</td><td class="nm">华人健康<span class="cd">sz301408</span></td>
+<td class="tot">67.76</td><td>A</td><td class="sec">医药商业</td>
+<td>6.2</td><td>6.02</td>
+<td>8.75</td><td>3.53</td>
+<td>5.89</td><td class="up">+39.4%</td>
+<td>7.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">168</td><td class="nm">强一股份<span class="cd">sh688809</span></td>
+<td class="tot">67.70</td><td>A</td><td class="sec">半导体</td>
+<td>8.13</td><td>7.35</td>
+<td>4.67</td><td>3.1</td>
+<td>7.44</td><td class="up">+48.8%</td>
+<td>204.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">169</td><td class="nm">益生股份<span class="cd">sz002458</span></td>
+<td class="tot">67.70</td><td>A</td><td class="sec">养殖业</td>
+<td>5.0</td><td>8.84</td>
+<td>9.06</td><td>2.74</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">170</td><td class="nm">国科天成<span class="cd">sz301571</span></td>
+<td class="tot">67.65</td><td>A</td><td class="sec">军工电子Ⅱ</td>
+<td>9.3</td><td>3.97</td>
+<td>6.3</td><td>4.03</td>
+<td>7.7</td><td class="up">+63.1%</td>
+<td>28.1%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">171</td><td class="nm">双环传动<span class="cd">sz002472</span></td>
+<td class="tot">67.55</td><td>A</td><td class="sec">汽车零部件</td>
+<td>6.28</td><td>7.5</td>
+<td>7.69</td><td>2.49</td>
+<td>9.16</td><td class="dn">-0.2%</td>
+<td>28.5%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">172</td><td class="nm">银轮股份<span class="cd">sz002126</span></td>
+<td class="tot">67.53</td><td>A</td><td class="sec">汽车零部件</td>
+<td>5.0</td><td>7.34</td>
+<td>6.19</td><td>2.75</td>
+<td>9.22</td><td class="up">+2.2%</td>
+<td>43.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">173</td><td class="nm">汇通能源<span class="cd">sh600605</span></td>
+<td class="tot">67.51</td><td>A</td><td class="sec">一般零售</td>
+<td>9.52</td><td>7.24</td>
+<td>2.34</td><td>3.24</td>
+<td>7.47</td><td class="up">+22.3%</td>
+<td>27.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">174</td><td class="nm">青岛食品<span class="cd">sz001219</span></td>
+<td class="tot">67.45</td><td>A</td><td class="sec">休闲食品</td>
+<td>7.17</td><td>6.55</td>
+<td>7.17</td><td>2.73</td>
+<td>9.18</td><td class="up">+11.4%</td>
+<td>10.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">175</td><td class="nm">力鼎光电<span class="cd">sh605118</span></td>
+<td class="tot">67.42</td><td>A</td><td class="sec">计算机设备</td>
+<td>5.0</td><td>8.72</td>
+<td>6.0</td><td>3.29</td>
+<td>6.72</td><td class="up">+17.1%</td>
+<td>22.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">176</td><td class="nm">怡合达<span class="cd">sz301029</span></td>
+<td class="tot">67.40</td><td>A</td><td class="sec">自动化设备</td>
+<td>6.0</td><td>7.9</td>
+<td>7.84</td><td>4.07</td>
+<td>6.0</td><td class="up">+25.4%</td>
+<td>0.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">177</td><td class="nm">上能电气<span class="cd">sz300827</span></td>
+<td class="tot">67.36</td><td>A</td><td class="sec">光伏设备</td>
+<td>6.87</td><td>2.67</td>
+<td>8.03</td><td>4.66</td>
+<td>7.65</td><td class="up">+26.3%</td>
+<td>85.9%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">178</td><td class="nm">长城科技<span class="cd">sh603897</span></td>
+<td class="tot">67.36</td><td>A</td><td class="sec">电网设备</td>
+<td>5.91</td><td>0.0</td>
+<td>9.44</td><td>4.53</td>
+<td>8.4</td><td class="up">+23.5%</td>
+<td>34.3%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">179</td><td class="nm">江南新材<span class="cd">sh603124</span></td>
+<td class="tot">67.30</td><td>A</td><td class="sec">金属新材料</td>
+<td>6.91</td><td>1.13</td>
+<td>7.22</td><td>4.53</td>
+<td>7.31</td><td class="up">+68.1%</td>
+<td>37.2%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">180</td><td class="nm">方正科技<span class="cd">sh600601</span></td>
+<td class="tot">67.27</td><td>A</td><td class="sec">元件</td>
+<td>5.0</td><td>9.05</td>
+<td>7.54</td><td>3.89</td>
+<td>5.0</td><td class="up">+282.5%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">181</td><td class="nm">联德股份<span class="cd">sh605060</span></td>
+<td class="tot">67.25</td><td>A</td><td class="sec">通用设备</td>
+<td>5.0</td><td>8.6</td>
+<td>8.05</td><td>4.16</td>
+<td>5.0</td><td class="up">+25.1%</td>
+<td>-1.3%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">182</td><td class="nm">盾安环境<span class="cd">sz002011</span></td>
+<td class="tot">67.06</td><td>A</td><td class="sec">家电零部件Ⅱ</td>
+<td>6.49</td><td>6.07</td>
+<td>9.48</td><td>2.5</td>
+<td>8.63</td><td class="dn">-2.7%</td>
+<td>29.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">183</td><td class="nm">中鼎股份<span class="cd">sz000887</span></td>
+<td class="tot">67.03</td><td>A</td><td class="sec">汽车零部件</td>
+<td>4.85</td><td>6.34</td>
+<td>6.9</td><td>2.76</td>
+<td>9.43</td><td class="up">+0.8%</td>
+<td>13.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">184</td><td class="nm">世龙实业<span class="cd">sz002748</span></td>
+<td class="tot">67.02</td><td>A</td><td class="sec">化学原料</td>
+<td>5.0</td><td>9.89</td>
+<td>8.89</td><td>3.74</td>
+<td>5.0</td><td class="up">+207.5%</td>
+<td>-30.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">极端值标记</span></td></tr><tr><td class="rk">185</td><td class="nm">楚天科技<span class="cd">sz300358</span></td>
+<td class="tot">66.95</td><td>A</td><td class="sec">医疗器械</td>
+<td>4.07</td><td>7.94</td>
+<td>9.03</td><td>4.2</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>-34.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">186</td><td class="nm">朗坤科技<span class="cd">sz301305</span></td>
+<td class="tot">66.93</td><td>A</td><td class="sec">环境治理</td>
+<td>5.0</td><td>6.04</td>
+<td>7.34</td><td>2.97</td>
+<td>7.76</td><td class="up">+16.3%</td>
+<td>5.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">187</td><td class="nm">强达电路<span class="cd">sz301628</span></td>
+<td class="tot">66.89</td><td>A</td><td class="sec">元件</td>
+<td>7.01</td><td>2.81</td>
+<td>6.23</td><td>3.84</td>
+<td>9.77</td><td class="up">+27.2%</td>
+<td>12.9%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">188</td><td class="nm">伊之密<span class="cd">sz300415</span></td>
+<td class="tot">66.88</td><td>A</td><td class="sec">专用设备</td>
+<td>3.81</td><td>9.3</td>
+<td>7.43</td><td>2.46</td>
+<td>9.27</td><td class="dn">-19.1%</td>
+<td>23.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">189</td><td class="nm">莲花控股<span class="cd">sh600186</span></td>
+<td class="tot">66.85</td><td>A</td><td class="sec">调味发酵品Ⅱ</td>
+<td>7.83</td><td>8.07</td>
+<td>5.87</td><td>3.9</td>
+<td>6.67</td><td class="up">+19.7%</td>
+<td>68.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">190</td><td class="nm">东方铁塔<span class="cd">sz002545</span></td>
+<td class="tot">66.75</td><td>A</td><td class="sec">农化制品</td>
+<td>4.0</td><td>7.15</td>
+<td>7.82</td><td>2.87</td>
+<td>8.0</td><td class="up">+45.5%</td>
+<td>13.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg g">负增软降权</span></td></tr><tr><td class="rk">191</td><td class="nm">联讯仪器<span class="cd">sh688808</span></td>
+<td class="tot">66.73</td><td>A</td><td class="sec">通用设备</td>
+<td>5.0</td><td>8.92</td>
+<td>5.64</td><td>4.44</td>
+<td>5.0</td><td class="up">+370.0%</td>
+<td>—</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg o">极端值标记</span><span class="tg o">低基数封顶</span></td></tr><tr><td class="rk">192</td><td class="nm">联瑞新材<span class="cd">sh688300</span></td>
+<td class="tot">66.61</td><td>A</td><td class="sec">非金属材料Ⅱ</td>
+<td>7.53</td><td>7.63</td>
+<td>4.58</td><td>3.13</td>
+<td>7.5</td><td class="up">+16.6%</td>
+<td>20.7%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">193</td><td class="nm">软控股份<span class="cd">sz002073</span></td>
+<td class="tot">66.60</td><td>A</td><td class="sec">专用设备</td>
+<td>5.72</td><td>3.72</td>
+<td>8.97</td><td>3.26</td>
+<td>9.27</td><td class="dn">-8.7%</td>
+<td>32.2%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg r">需复核</span></td></tr><tr><td class="rk">194</td><td class="nm">登康口腔<span class="cd">sz001328</span></td>
+<td class="tot">66.41</td><td>A</td><td class="sec">个护用品</td>
+<td>9.96</td><td>6.65</td>
+<td>7.13</td><td>3.65</td>
+<td>5.0</td><td class="up">+32.4%</td>
+<td>13.9%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">195</td><td class="nm">永艺股份<span class="cd">sh603600</span></td>
+<td class="tot">66.40</td><td>A</td><td class="sec">家居用品</td>
+<td>5.0</td><td>7.48</td>
+<td>9.24</td><td>4.8</td>
+<td>5.0</td><td class="up">+21.3%</td>
+<td>-4.0%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">196</td><td class="nm">东山精密<span class="cd">sz002384</span></td>
+<td class="tot">66.35</td><td>A</td><td class="sec">元件</td>
+<td>5.0</td><td>7.92</td>
+<td>6.97</td><td>3.86</td>
+<td>5.0</td><td class="up">+327.5%</td>
+<td>-23.1%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">197</td><td class="nm">高德红外<span class="cd">sz002414</span></td>
+<td class="tot">66.30</td><td>A</td><td class="sec">军工电子Ⅱ</td>
+<td>9.54</td><td>2.45</td>
+<td>8.07</td><td>1.99</td>
+<td>10.0</td><td class="up">+138.2%</td>
+<td>11.3%</td><td class="adv">需基本面复核</td><td class="dg"><span class="tg b">季节性豁免</span><span class="tg o">低基数封顶</span><span class="tg r">需复核</span></td></tr><tr><td class="rk">198</td><td class="nm">理工能科<span class="cd">sz002322</span></td>
+<td class="tot">66.27</td><td>A</td><td class="sec">软件开发</td>
+<td>6.0</td><td>6.35</td>
+<td>9.1</td><td>4.35</td>
+<td>6.0</td><td class="up">+54.9%</td>
+<td>4.2%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">199</td><td class="nm">天孚通信<span class="cd">sz300394</span></td>
+<td class="tot">66.14</td><td>A</td><td class="sec">通信设备</td>
+<td>5.34</td><td>8.7</td>
+<td>4.58</td><td>4.02</td>
+<td>8.37</td><td class="up">+44.3%</td>
+<td>75.6%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr><tr><td class="rk">200</td><td class="nm">先导智能<span class="cd">sz300450</span></td>
+<td class="tot">66.12</td><td>A</td><td class="sec">电池</td>
+<td>5.0</td><td>8.19</td>
+<td>8.14</td><td>3.77</td>
+<td>5.0</td><td class="up">+26.1%</td>
+<td>-11.8%</td><td class="adv">研究优先级 </td><td class="dg"><span class="tg">维度匹配</span></td></tr>
+</tbody></table></div></section>
+
+<section><h2>三、复算证据与排名稳定性</h2>
+<div class="two"><div>
+<div class="kv"><span>生效权重 Σ</span><b>1.00（7 维）</b></div>
+<div class="kv"><span>缺维规则</span><b>structural（结构性不适用剔分母）</b></div>
+<div class="kv"><span>复算调用</span><b>scale_calc.composite_total（生产同源）</b></div>
+<div class="kv"><span>逐股最大误差</span><b>0.0000（舍入级）</b></div>
+<div class="kv"><span>超差分歧数</span><b>0</b></div>
+<div class="kv"><span>降序单调</span><b>通过</b></div>
+<div class="kv"><span>第200/201名并列</span><b>2 只 @ 66.12</b></div>
+</div><div>
+<h3>榜单评级分布</h3><div class="mini">Top200：A 190, S 10；全池：A 213, B 714, C 779, D 371, S 10。</div>
+<div class="note good" style="margin-top:12px">Top200 全部落在 A 档及以上（门槛 65，第 200 名 66.12），评级无 B/C/D——这是 200 只截断的自然结果，不代表全池质量结构。</div>
+<h3>估值门触发原因（Top200 / 全池）</h3><div class="mini">无: 154/1235, gq_neg: 10/458, q_loss: 3/207, qoq_confirmed: 5/31, qoq_unconfirmed: 28/156</div>
+</div></div></section>
+
+<section><h2>四、维度暴露（Top200 vs 全池均值）</h2>
+<div class="mini">基本面维满分 5，其余满分 10。差值越大说明头部对该维的筛选越强。</div>
+<table><thead><tr><th>维度</th><th>Top200 均值</th><th>全池均值</th><th>差</th></tr></thead><tbody>
+<tr><td class="nm">score_growth</td><td>6.74</td><td>3.91</td><td class="up">+2.83</td></tr><tr><td class="nm">score_quality</td><td>7.36</td><td>4.25</td><td class="up">+3.11</td></tr><tr><td class="nm">score_ep</td><td>7.94</td><td>4.77</td><td class="up">+3.17</td></tr><tr><td class="nm">score_fund</td><td>3.72</td><td>2.46</td><td class="up">+1.27</td></tr><tr><td class="nm">score_size_comb</td><td>7.70</td><td>4.91</td><td class="up">+2.78</td></tr><tr><td class="nm">score_bias60</td><td>3.14</td><td>2.50</td><td class="up">+0.64</td></tr><tr><td class="nm">score_rsi_rev</td><td>2.96</td><td>2.50</td><td class="up">+0.46</td></tr>
+</tbody></table></section>
+
+<section><h2>五、行业敞口（仅披露，不作"低估"证据）</h2>
+<div class="two"><div><h3>大类 sector（Top200）</h3><div class="br"><span class="bl">AI/半导体</span><div class="bt"><i style="width:22.5%"></i></div><span class="bv">45 <em>(22.5%)</em></span></div><div class="br"><span class="bl">有色资源</span><div class="bt"><i style="width:11.0%"></i></div><span class="bv">22 <em>(11.0%)</em></span></div><div class="br"><span class="bl">高端制造</span><div class="bt"><i style="width:10.0%"></i></div><span class="bv">20 <em>(10.0%)</em></span></div><div class="br"><span class="bl">消费</span><div class="bt"><i style="width:7.5%"></i></div><span class="bv">15 <em>(7.5%)</em></span></div><div class="br"><span class="bl">化工</span><div class="bt"><i style="width:6.5%"></i></div><span class="bv">13 <em>(6.5%)</em></span></div><div class="br"><span class="bl">医药生物</span><div class="bt"><i style="width:6.0%"></i></div><span class="bv">12 <em>(6.0%)</em></span></div><div class="br"><span class="bl">新能源</span><div class="bt"><i style="width:6.0%"></i></div><span class="bv">12 <em>(6.0%)</em></span></div><div class="br"><span class="bl">汽车</span><div class="bt"><i style="width:5.5%"></i></div><span class="bv">11 <em>(5.5%)</em></span></div><div class="br"><span class="bl">综合</span><div class="bt"><i style="width:5.0%"></i></div><span class="bv">10 <em>(5.0%)</em></span></div><div class="br"><span class="bl">计算机软件</span><div class="bt"><i style="width:4.5%"></i></div><span class="bv">9 <em>(4.5%)</em></span></div><div class="br"><span class="bl">电力设备</span><div class="bt"><i style="width:4.0%"></i></div><span class="bv">8 <em>(4.0%)</em></span></div><div class="br"><span class="bl">传媒娱乐</span><div class="bt"><i style="width:2.0%"></i></div><span class="bv">4 <em>(2.0%)</em></span></div></div>
+<div><h3>申万二级 sector_l2（Top200 前 12）</h3><div class="br"><span class="bl">半导体</span><div class="bt"><i style="width:7.5%"></i></div><span class="bv">15 <em>(7.5%)</em></span></div><div class="br"><span class="bl">元件</span><div class="bt"><i style="width:7.0%"></i></div><span class="bv">14 <em>(7.0%)</em></span></div><div class="br"><span class="bl">工业金属</span><div class="bt"><i style="width:6.0%"></i></div><span class="bv">12 <em>(6.0%)</em></span></div><div class="br"><span class="bl">电池</span><div class="bt"><i style="width:5.5%"></i></div><span class="bv">11 <em>(5.5%)</em></span></div><div class="br"><span class="bl">通信设备</span><div class="bt"><i style="width:5.0%"></i></div><span class="bv">10 <em>(5.0%)</em></span></div><div class="br"><span class="bl">通用设备</span><div class="bt"><i style="width:5.0%"></i></div><span class="bv">10 <em>(5.0%)</em></span></div><div class="br"><span class="bl">汽车零部件</span><div class="bt"><i style="width:5.0%"></i></div><span class="bv">10 <em>(5.0%)</em></span></div><div class="br"><span class="bl">其他电子Ⅱ</span><div class="bt"><i style="width:2.5%"></i></div><span class="bv">5 <em>(2.5%)</em></span></div><div class="br"><span class="bl">化学制药</span><div class="bt"><i style="width:2.5%"></i></div><span class="bv">5 <em>(2.5%)</em></span></div><div class="br"><span class="bl">软件开发</span><div class="bt"><i style="width:2.5%"></i></div><span class="bv">5 <em>(2.5%)</em></span></div><div class="br"><span class="bl">专用设备</span><div class="bt"><i style="width:2.5%"></i></div><span class="bv">5 <em>(2.5%)</em></span></div><div class="br"><span class="bl">游戏Ⅱ</span><div class="bt"><i style="width:2.0%"></i></div><span class="bv">4 <em>(2.0%)</em></span></div></div></div>
+<div class="note">AI/半导体 45 只（22%）+ 有色资源 22 只；申万二级半导体 15、元件 14、工业金属 12。按老大指示本次忽略行业集中度优化；同链 β 富集不构成"行业被低估"或"超预期更多"的证据。</div>
+</section>
+
+<section><h2>六、三个残留边界在 Top200 的扩散</h2>
+<h3>① 极端增速标记空档：56 只中度失真未标记</h3>
+<div class="mini">判据（研究层观察，非生产规则）：growth_raw&gt;0、cagr3&gt;0、cagr3&lt;100%、无 extreme_review_flags，且 growth_raw/cagr3≥3。下列为前 20 只：</div>
+<table><thead><tr><th>#</th><th>公司</th><th>代码</th><th>单季增速</th><th>CAGR3</th><th>倍数</th><th>总分</th></tr></thead><tbody>
+<tr><td class="rk">1</td><td class="nm">粤桂股份</td><td>sz000833</td><td class="up">164.1%</td><td>18.9%</td><td>8.7×</td><td class="tot">92.56</td></tr><tr><td class="rk">2</td><td class="nm">孚日股份</td><td>sz002083</td><td class="up">129.1%</td><td>40.5%</td><td>3.2×</td><td class="tot">89.50</td></tr><tr><td class="rk">3</td><td class="nm">生益科技</td><td>sh600183</td><td class="up">168.1%</td><td>30.5%</td><td>5.5×</td><td class="tot">89.24</td></tr><tr><td class="rk">4</td><td class="nm">巨人网络</td><td>sz002558</td><td class="up">108.7%</td><td>27.8%</td><td>3.9×</td><td class="tot">87.90</td></tr><tr><td class="rk">6</td><td class="nm">亨通光电</td><td>sh600487</td><td class="up">162.8%</td><td>18.5%</td><td>8.8×</td><td class="tot">87.28</td></tr><tr><td class="rk">7</td><td class="nm">香农芯创</td><td>sz300475</td><td class="up">1385.3%</td><td>26.6%</td><td>52.1×</td><td class="tot">85.81</td></tr><tr><td class="rk">11</td><td class="nm">冰轮环境</td><td>sz000811</td><td class="up">45.2%</td><td>11.1%</td><td>4.1×</td><td class="tot">84.62</td></tr><tr><td class="rk">12</td><td class="nm">富特科技</td><td>sz301607</td><td class="up">102.1%</td><td>33.7%</td><td>3.0×</td><td class="tot">84.50</td></tr><tr><td class="rk">24</td><td class="nm">三环集团</td><td>sz300408</td><td class="up">115.8%</td><td>22.6%</td><td>5.1×</td><td class="tot">81.60</td></tr><tr><td class="rk">25</td><td class="nm">睿创微纳</td><td>sh688002</td><td class="up">237.4%</td><td>61.8%</td><td>3.8×</td><td class="tot">81.57</td></tr><tr><td class="rk">34</td><td class="nm">药明康德</td><td>sh603259</td><td class="up">73.0%</td><td>17.0%</td><td>4.3×</td><td class="tot">78.94</td></tr><tr><td class="rk">36</td><td class="nm">深南电路</td><td>sz002916</td><td class="up">87.8%</td><td>27.6%</td><td>3.2×</td><td class="tot">78.62</td></tr><tr><td class="rk">37</td><td class="nm">北方铜业</td><td>sz000737</td><td class="up">146.6%</td><td>8.2%</td><td>17.9×</td><td class="tot">78.17</td></tr><tr><td class="rk">38</td><td class="nm">中孚实业</td><td>sh600595</td><td class="up">164.7%</td><td>17.6%</td><td>9.4×</td><td class="tot">77.43</td></tr><tr><td class="rk">39</td><td class="nm">首华燃气</td><td>sz300483</td><td class="up">5595.1%</td><td>67.1%</td><td>83.4×</td><td class="tot">77.42</td></tr><tr><td class="rk">41</td><td class="nm">天山铝业</td><td>sz002532</td><td class="up">97.1%</td><td>22.5%</td><td>4.3×</td><td class="tot">76.91</td></tr><tr><td class="rk">47</td><td class="nm">赢合科技</td><td>sz300457</td><td class="up">54.0%</td><td>3.8%</td><td>14.2×</td><td class="tot">75.83</td></tr><tr><td class="rk">48</td><td class="nm">长芯博创</td><td>sz300548</td><td class="up">143.6%</td><td>30.5%</td><td>4.7×</td><td class="tot">75.78</td></tr><tr><td class="rk">53</td><td class="nm">利通电子</td><td>sh603629</td><td class="up">536.8%</td><td>88.7%</td><td>6.1×</td><td class="tot">75.43</td></tr><tr><td class="rk">54</td><td class="nm">优利德</td><td>sh688628</td><td class="up">59.9%</td><td>11.4%</td><td>5.3×</td><td class="tot">75.28</td></tr>
+</tbody></table>
+<h3>② 极端标记与复核文案脱钩：18/29 未触发复核</h3>
+<div class="mini">Top200 带极端标记 29 只，其中 18 只未触发"需基本面复核"；例如协创数据（CAGR3 113%）、万辰集团（238%）、金安国纪（单季 1388%）、永鼎股份（3744%）等仅停在徽标层。</div>
+<h3>③ "需复核"标签泛滥：全池 69%</h3>
+<div class="mini">根因是质量分&lt;6 用固定绝对阈值，而质量分是全池百分位产物；Top200 命中 44/200（22%），绝对数量可控，但全池标签语义已被稀释。</div>
+</section>
+
+<section><h2>七、下一轮优化建议（按优先级；本次未实施）</h2>
+<table><thead><tr><th>优先级</th><th>建议</th><th>落地口径</th><th>验证/约束</th></tr></thead><tbody>
+<tr><td>P0</td><td>修补极端增速标记空档</td><td>在 <code>extreme_growth_review_flags</code> 增加"单点增速相对 CAGR 可支持上限"判据（如 growth_raw/cagr3 阈值），覆盖中度失真区；标记而非直接扣分；唯一实现在 growth_factor_b，step2 单点消费</td><td>以粤桂股份为回归用例；区分并购并表与真实经营改善；先做影子对照</td></tr>
+<tr><td>P0</td><td>消除轻微负增长双维重复扣分</td><td>估值维 gq_neg 软降权按 gq_band 分档：轻微档不降或减半，明确/严重档维持</td><td>以涛涛车业做影子对照；不得取消严重下滑约束；保留负基数 structural 不误伤</td></tr>
+<tr><td>P1</td><td>"需复核"标签改相对阈值</td><td>质量红旗从固定&lt;6 改为全池分位（如后 15%）或与现金/应计红旗组合触发；极端标记单独并入复核判据</td><td>目标把全池复核比例从 69% 压到可操作区间；不改总分与排名</td></tr>
+<tr><td>P1</td><td>落盘 g_q 原始字段</td><td>step2 将方式B <code>_GFB_MAP[code]['g_q']</code> 写 scored（与 <code>growth_raw</code> 区分语义），使复核可追溯</td><td>本轮 Top200 因缺该字段只能用 growth 代替；补盘后须重算但不改分</td></tr>
+<tr><td>P2</td><td>版本元数据一致性</td><td>核对残留版本串（ai_model_summary 等）是否仍写 v5.1/v5.2，改动态读取 factor_weights.json</td><td>只改展示，不动评分；跨版本 total 仍禁比</td></tr>
+</tbody></table>
+<div class="note" style="margin-top:14px">所有规则阈值均为<b>先验产品裁决</b>，不是新 alpha：G5 未过、长面板重建失败、IC 与头部超额方向相反。本报告禁称"经验证的 alpha"，禁按 IC 排权重，跨版本 total 禁比。</div>
+</section>
+</div></body></html>
