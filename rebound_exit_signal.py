@@ -47,8 +47,12 @@ ANCHOR = {
     "sh000688": {"name": "科创50", "H": 1798.78, "L": 1151.28, "Ldate": "2026-11-03"},
     "sh000300": {"name": "沪深300", "H": 4744.01, "L": 3900.55, "Ldate": "2026-11-26"},
 }
-# 行业代理（东财板块，点位口径 ≠ 申万；只用回撤百分比）
+# 行业：申万一级（腾讯 pt），与老大给定的压力位同口径。
+# 保留旧东财代码映射仅供读取 stale 旧快照，不参与新数据落盘。
 SECTOR_PROXY = {
+    "pt01801080": {"name": "电子", "map_to": "电子"},
+    "pt01801770": {"name": "通信", "map_to": "通信"},
+    "pt01801890": {"name": "机械设备", "map_to": "机械"},
     "BK1036": {"name": "半导体", "map_to": "电子"},
     "BK1037": {"name": "消费电子", "map_to": "电子"},
     "BK0736": {"name": "通信服务", "map_to": "通信"},
@@ -149,13 +153,23 @@ def compute(snap):
         px = float(lv["price"]); hreb = float(lv.get("reb_high_close") or px)
         dd = (hreb - px) / hreb if hreb > 0 else 0.0
         lim = DD_SECTOR.get(meta["map_to"], 0.05)
+        _hi = lv.get("high")
+        hi = float(_hi) if _is_num(_hi) else None
+        res = RESISTANCE.get(meta["map_to"])
+        # R3 触及只做事实披露（当日最高≥38.2%位），不自行改变降仓档位：
+        # 老大规则「先兑现一部分」属其交易纪律执行层，模型不代判执行比例。
+        touched = bool(hi is not None and res is not None and hi >= res)
         out["sectors"].append({
             "code": code, "name": meta["name"], "map_to": meta["map_to"],
             "price": px, "chg_pct": float(lv.get("chg_pct") or 0),
-            "reb_high": hreb, "dd_pct": round(dd * 100, 2),
+            "reb_high": hreb, "reb_high_date": lv.get("reb_high_date"),
+            "reb_high_basis": lv.get("reb_high_basis"),
+            "quote_time": lv.get("quote_time"),
+            "dd_pct": round(dd * 100, 2),
             "limit_pct": round(lim * 100, 1),
             "hit": dd >= lim,
-            "proxy": True,
+            "high": hi, "resistance": res, "touched": touched,
+            "proxy": code.startswith("BK"),  # 旧东财代理快照才标 True
         })
     out["sw_point_unverifiable"] = bool(snap.get("sw_point_unverifiable", True))
     out["sectors_stale"] = bool(snap.get("sectors_stale", False))
@@ -163,13 +177,18 @@ def compute(snap):
     return out
 
 
-def action_for(level, name):
-    """操作建议（按层位）。单一实现，页面直接取用。"""
+def action_for(level, name, intraday=False):
+    """操作建议（按层位）。单一实现，页面直接取用。
+
+    ⚠️ 盘中提示必须随快照 intraday 状态变化：2026-12-01 收盘后页面仍写
+    「盘中数据未收盘，收盘后复核」即因此处写死，与快照 intraday=false 脱节。
+    """
+    tail = "盘中数据未收盘，收盘后复核。" if intraday else "收盘快照已复核，按纪律继续观察。"
     m = {
         "D清仓": f"{name}已触发硬止损/浮盈保护下沿 → 按纪律清仓，不再等均线确认。",
         "C减仓": f"{name}浮盈回吐达 38%+ → 减仓，保留底仓，回吐 50% 全部了结。",
         "B降仓": f"{name}两项标志共振 → 降仓至防御，停止加仓，设距高点 6% 移动止盈。",
-        "A观察": f"{name}未触发离场条件 → 持有观察；盘中数据未收盘，收盘后复核。",
+        "A观察": f"{name}未触发离场条件 → 持有观察；{tail}",
     }
     return m.get(level, "数据不足，暂不操作。")
 
@@ -242,7 +261,7 @@ def render_html(res):
             f'<div style="margin:5px 0;padding:6px 10px;background:#0f172a;border-left:3px solid {_lc};'
             f'border-radius:5px;font-size:11px;color:#cbd5e1;line-height:1.7;">'
             f'<div><b style="color:#e2e8f0;">{x["name"]} · {x["level"]}</b>：'
-            f'{action_for(x["level"], x["name"])}</div>'
+            f'{action_for(x["level"], x["name"], bool(res.get("intraday")))}</div>'
             f'<div style="margin:3px 0;">{_sig}</div>'
             f'<div style="color:#64748b;">证据：{_ev}</div></div>')
     acts = "".join(act_rows)
@@ -250,17 +269,27 @@ def render_html(res):
     sec_rows = []
     for s in res["sectors"]:
         col = "#ef4444" if s["hit"] else "#22c55e"
+        _tcol = "#f59e0b" if s.get("touched") else "#64748b"
+        if s.get("resistance") is None or s.get("high") is None:
+            # 旧东财代理快照无申万点位 / 用户未给该行业压力位 → 严禁显示「未触及」造成假阴性
+            _ttxt = "未给压力位" if s.get("resistance") is None else "口径不可用"
+        elif s.get("touched"):
+            _ttxt = f'已触及({s["high"]:.2f}≥{s["resistance"]:.0f})'
+        else:
+            _ttxt = "未触及"
         sec_rows.append(f'<tr style="border-bottom:1px solid #1e293b;">'
-                        f'<td style="padding:5px 8px;text-align:left;color:#cbd5e1;">{s["name"]}（{s["map_to"]}代理）</td>'
+                        f'<td style="padding:5px 8px;text-align:left;color:#cbd5e1;">{s["name"]}（申万一级）</td>'
                         f'<td style="padding:5px 8px;text-align:right;color:#e2e8f0;">{s["price"]:.2f}</td>'
                         f'<td style="padding:5px 8px;text-align:right;color:{"#f87171" if s["chg_pct"]>=0 else "#4ade80"};">{s["chg_pct"]:+.2f}%</td>'
                         f'<td style="padding:5px 8px;text-align:right;color:#cbd5e1;">{s["dd_pct"]:.2f}% / 线{s["limit_pct"]:.0f}%</td>'
-                        f'<td style="padding:5px 8px;text-align:center;color:{col};font-weight:700;">{"触发" if s["hit"] else "未触发"}</td></tr>')
+                        f'<td style="padding:5px 8px;text-align:center;color:{col};font-weight:700;">{"触发" if s["hit"] else "未触发"}</td>'
+                        f'<td style="padding:5px 8px;text-align:center;color:{_tcol};font-weight:700;">{_ttxt}</td></tr>')
     sec_table = ('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-top:8px;">'
                  '<thead><tr style="color:#64748b;border-bottom:1px solid #334155;">'
-                 '<th style="text-align:left;padding:4px 8px;">行业代理</th><th style="text-align:right;padding:4px 8px;">现点位</th>'
+                 '<th style="text-align:left;padding:4px 8px;">申万一级行业</th><th style="text-align:right;padding:4px 8px;">现点位</th>'
                  '<th style="text-align:right;padding:4px 8px;">涨跌</th><th style="text-align:right;padding:4px 8px;">回撤/线</th>'
-                 '<th style="text-align:center;padding:4px 8px;">R2</th></tr></thead><tbody>'
+                 '<th style="text-align:center;padding:4px 8px;">R2</th>'
+                 '<th style="text-align:center;padding:4px 8px;">R3 38.2%位</th></tr></thead><tbody>'
                  + "".join(sec_rows) + '</tbody></table>')
 
     if res.get("sectors_stale"):
@@ -268,16 +297,30 @@ def render_html(res):
         sec_table = ('<div style="margin-top:6px;padding:6px 10px;background:rgba(245,158,11,0.10);'
                      'border-left:3px solid #f59e0b;border-radius:5px;font-size:10px;'
                      'color:#fbbf24;line-height:1.7;">⚠️ <b>行业源不可达，本表沿用上一版快照（'
-                     + _sa + '，盘中值），未刷新为今日收盘</b>；R2 判定仅供参考，不可当作收盘确认。'
-                     '上方指数表已更新为今日收盘。</div>') + sec_table
+                     + _sa + '），未刷新为当日收盘</b>；R2/R3 判定仅供参考，不可当作收盘确认。'
+                     '上方指数表已更新为当日收盘。</div>') + sec_table
 
-    sw_note = ('<div style="margin-top:8px;padding:7px 10px;background:rgba(148,163,184,0.07);'
-               'border-left:3px solid #64748b;border-radius:5px;font-size:10px;color:#94a3b8;line-height:1.7;">'
-               '📌 <b style="color:#cbd5e1;">口径边界</b>：用户给定的电子 6836、机械 1829、指数 3791 为'
-               '<b>申万一级</b>口径点位；申万实时点位在新浪/东财接口均不可得，'
-               '<b>无法核验「已触及」状态，故不据此下操作结论</b>。行业表用东财板块代理（半导体/消费电子/通信服务/专用设备），'
-               '仅以<b>回撤百分比</b>套用阈值（通信8%、电子5~8%、机械5%），代理点位与申万点位不可混算。'
-               '压力位 3791 同理仅作披露，指数一律用收复率/回撤百分比判断。</div>')
+    if res.get("sw_point_unverifiable"):
+        sw_note = ('<div style="margin-top:8px;padding:7px 10px;background:rgba(148,163,184,0.07);'
+                   'border-left:3px solid #64748b;border-radius:5px;font-size:10px;color:#94a3b8;line-height:1.7;">'
+                   '📌 <b style="color:#cbd5e1;">口径边界</b>：申万实时点位不可得，用户给定的电子 6836、机械 1829、'
+                   '指数 3791 无法核验「已触及」状态；旧行业表为东财板块代理，仅以回撤百分比套阈值，'
+                   '代理点位与申万点位不可混算。</div>')
+    else:
+        _touched = [s for s in res["sectors"] if s.get("touched")]
+        _touch_txt = ("、".join(f'{s["name"]}当日最高 {s["high"]:.2f} ≥ {s["resistance"]:.0f}'
+                               for s in _touched) + " → 38.2% 位已被触及，按老大纪律先兑现一部分"
+                      if _touched else "当日行业最高价均未达 38.2% 位")
+        _idx50 = next((x for x in res["indices"] if x["code"] == "sh000001"), None)
+        _idx50_txt = (f'指数 50% 位 {RESISTANCE["指数50位"]:.0f}，上证现价 {_idx50["price"]:.2f}'
+                      ' 未达，须滞涨且量缩才全面兑现') if _idx50 else '指数 50% 位状态缺数，不下结论'
+        sw_note = ('<div style="margin-top:8px;padding:7px 10px;background:rgba(148,163,184,0.07);'
+                   'border-left:3px solid #64748b;border-radius:5px;font-size:10px;color:#94a3b8;line-height:1.7;">'
+                   '📌 <b style="color:#cbd5e1;">口径边界</b>：行业表已改用<b>申万一级</b>实时点位'
+                   '（腾讯 qt.gtimg.cn pt 板块，与用户给定的 6836/1829 同口径），反弹高点取前一交易日收盘'
+                   '（报告锚点 2026-11-30）。' + _touch_txt +
+                   '。R3 触及仅作事实披露，<b>不代判兑现比例、不改变离场档位</b>；'
+                   + _idx50_txt + '。阈值均为老大给定的交易纪律，非模型 alpha。</div>')
 
     return f'''
 <div class="chart-card" style="padding:14px 16px;margin:14px 0;">
@@ -298,7 +341,7 @@ def render_html(res):
   {sw_note}
   <div style="margin-top:8px;font-size:10px;color:#64748b;line-height:1.6;">
     ⚠️ 本专项为<b>历史统计阈值的事实陈述与交易纪律</b>，非模型 alpha、不构成"经验证信号"；
-    四次规则均为先验裁决，未经 walkforward，禁止量化仓位/胜率承诺。数据源：腾讯 qt.gtimg.cn（指数）+ 东财 push2（行业），可复算。
+    四次规则均为先验裁决，未经 walkforward，禁止量化仓位/胜率承诺。数据源：腾讯 qt.gtimg.cn（指数 + 申万一级行业），可复算。
   </div>
 </div>'''
 

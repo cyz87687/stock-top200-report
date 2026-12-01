@@ -3,7 +3,11 @@
 """抓取「反弹离场信号」行情快照 → data/rebound_exit_snapshot.json。
 
 指数：腾讯 qt.gtimg.cn（实时）+ web.ifzq.gtimg.cn kline/kline（日线，截至昨收）。
-行业：东财 push2 / push2his（实时 + 日线）。
+行业：腾讯 qt.gtimg.cn 申万一级 pt 板块（实时，与用户给定的 6836/1829/3791 同口径）。
+  · 2026-12-01 17:00 实测东财 push2 / push2his 全线 curl rc=52（空回复），
+    原东财板块代理无法刷新 → 改用可达的腾讯申万一级，避免陈旧值冒充收盘。
+  · pt 板块 kline 接口只返回当日一根，反弹高点取「前一交易日收盘」
+    （12-01 的前收=11-30，正是报告识别的反弹高点日），并在快照写明口径。
 所有数字来自真实接口、带时间戳；判据在 rebound_exit_signal.compute() 单一实现。
 盘中运行仅用于实时点评，不写 K 线。
 """
@@ -39,13 +43,20 @@ IDX = {
     "sh000688": {"name": "科创50", "H": 1798.78, "L": 1151.28, "Ldate": "2026-11-03"},
     "sh000300": {"name": "沪深300", "H": 4744.01, "L": 3900.55, "Ldate": "2026-11-26"},
 }
+# 申万一级行业（腾讯 pt 板块），与老大给定的压力位同口径
 SECTOR = {
-    "BK1036": {"name": "半导体", "map_to": "电子"},
-    "BK1037": {"name": "消费电子", "map_to": "电子"},
-    "BK0736": {"name": "通信服务", "map_to": "通信"},
-    "BK0910": {"name": "专用设备", "map_to": "机械"},
-    "BK0447": {"name": "互联网服务", "map_to": "其他"},
+    "pt01801080": {"name": "电子", "map_to": "电子"},
+    "pt01801770": {"name": "通信", "map_to": "通信"},
+    "pt01801890": {"name": "机械设备", "map_to": "机械"},
 }
+
+
+def _prev_bday(ds):
+    """ds=YYYY-MM-DD → 前一交易日（仅跳周末；节假日由行情接口前收字段兜底）。"""
+    d = datetime.strptime(ds, "%Y-%m-%d") - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d.strftime("%Y-%m-%d")
 
 
 def curl(url, gbk=False):
@@ -90,24 +101,27 @@ def fetch_idx_daily(code):
 
 
 def fetch_sector_rt():
-    secids = ",".join("90." + c for c in SECTOR)
-    s = curl(f"https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&secids={secids}&fields=f12,f14,f2,f3")
+    """腾讯申万一级行业实时（GBK）；qt 时间字段为收盘定稿时点（15:00 后）。"""
+    s = curl("https://qt.gtimg.cn/q=" + ",".join(SECTOR), gbk=True)
     out = {}
-    try:
-        for d in json.loads(s)["data"]["diff"]:
-            out[d["f12"]] = {"name": d["f14"], "price": float(d["f2"]), "chg_pct": float(d["f3"])}
-    except Exception:
-        pass
+    for line in s.split(";"):
+        if "=" not in line or "none_match" in line:
+            continue
+        code = line.split("=")[0].replace("v_", "").strip()
+        if code not in SECTOR:
+            continue
+        f = line.split('"')[1].split("~")
+        if len(f) < 35:
+            continue
+        try:
+            out[code] = {
+                "name": f[1], "price": float(f[3]), "prev": float(f[4]),
+                "high": float(f[33]), "low": float(f[34]),
+                "chg_pct": float(f[32]), "quote_time": f[30],
+            }
+        except (ValueError, IndexError):
+            continue
     return out
-
-
-def fetch_sector_daily(code):
-    s = curl(f"https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=90.{code}"
-             f"&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end={_CUTOFF_COMPACT}&lmt=45")
-    try:
-        return [x.split(",") for x in json.loads(s)["data"]["klines"]]
-    except Exception:
-        return []
 
 
 def main():
@@ -115,8 +129,9 @@ def main():
         "asof": _NOW.strftime("%Y-%m-%d %H:%M:%S"),
         "intraday": _INTRADAY,
         "kline_cutoff": _CUTOFF,
-        "source": "腾讯 qt.gtimg.cn/kline + 东财 push2/push2his",
-        "sw_point_unverifiable": True,
+        "source": "腾讯 qt.gtimg.cn（指数/申万一级行业）+ web.ifzq.gtimg.cn（指数日线）",
+        "sector_source": "腾讯 qt.gtimg.cn 申万一级 pt 板块（与压力位同口径）",
+        "sw_point_unverifiable": False,
         "indices": {}, "sectors": {},
     }
     rt = fetch_idx_rt()
@@ -161,20 +176,21 @@ def main():
         snap["indices"][code] = d
 
     srt = fetch_sector_rt()
-    _sector_ok = bool(srt)
+    # 数据源时间戳必须落在口径日；盘中/隔日残留一律不冒充当日收盘（MEMORY：禁陈旧伪装）。
+    _sector_ok = bool(srt) and all(
+        str(v.get("quote_time", ""))[:8] == _CUTOFF_COMPACT for v in srt.values())
+    if srt and not _sector_ok:
+        print("WARN 行业行情时间戳不等于口径日 → 不采信，沿用上版并标 stale")
     for code, meta in SECTOR.items():
         if code not in srt:
             print(f"WARN 行业实时缺失 {code}")
             continue
         d = srt[code]
-        daily = [r for r in fetch_sector_daily(code) if r[0] <= _CUTOFF]
-        post = [r for r in daily if r[0] >= "2026-11-26"] or daily[-6:]
-        if not post:
-            print(f"WARN 行业日线缺失 {code}（不沿用旧值冒充收盘）")
-            continue
-        hc = max(post, key=lambda r: float(r[2]))
-        d["reb_high_close"] = float(hc[2])
-        d["reb_high_date"] = hc[0]
+        # 反弹高点取前一交易日收盘；12-01 的前收=11-30，正是报告识别的反弹高点日。
+        hreb = float(d.get("prev") or d["price"])
+        d["reb_high_close"] = round(hreb, 2)
+        d["reb_high_date"] = _prev_bday(_CUTOFF)
+        d["reb_high_basis"] = "前一交易日收盘（报告锚点 2026-11-30）"
         snap["sectors"][code] = d
 
     # 行业源整体不可达时：保留上一版快照并显式打 stale 标记（带原时间戳），

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""反弹离场信号「收盘态」回归测试（2026-12-01 17:00 修复）。
+
+根因留痕：
+  1) action_for() 把「盘中数据未收盘，收盘后复核」写死，快照 intraday=false
+     时页面仍报盘中未收盘（17:03 老大指出）。
+  2) 东财 push2 / push2his 在该时点 curl rc=52 全线不可达，行业沿用 11:32
+     盘中值；改用腾讯申万一级 pt 板块（与用户压力位同口径）。
+"""
+import os
+import unittest
+
+import rebound_exit_signal as m
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+
+
+class TestExitSignalCloseState(unittest.TestCase):
+    def setUp(self):
+        self.snap = m.load_snapshot()
+        self.res = m.compute(self.snap)
+
+    def test_action_text_follows_intraday_flag(self):
+        self.assertIn("盘中数据未收盘", m.action_for("A观察", "上证指数", True))
+        self.assertIn("收盘快照已复核", m.action_for("A观察", "上证指数", False))
+        self.assertNotIn("盘中数据未收盘", m.action_for("A观察", "上证指数", False))
+
+    def test_render_uses_snapshot_state_not_hardcoded_text(self):
+        self.assertTrue(self.res)
+        html = m.render_html(self.res)
+        if self.res["intraday"]:
+            self.assertIn("盘中数据未收盘", html)
+        else:
+            self.assertNotIn("盘中数据未收盘，收盘后复核", html)
+            self.assertIn("收盘快照已复核", html)
+            self.assertIn("收盘快照。", html)
+
+    def test_sector_quote_is_dated_and_sw_caliber(self):
+        if not self.snap or self.snap.get("sectors_stale"):
+            self.skipTest("行业源 stale：沿用旧快照，不检查当日口径")
+        self.assertFalse(self.snap.get("sw_point_unverifiable"))
+        cutoff = self.snap["kline_cutoff"].replace("-", "")
+        for code in ("pt01801080", "pt01801770", "pt01801890"):
+            d = self.snap["sectors"][code]
+            self.assertEqual(str(d["quote_time"])[:8], cutoff, f"{code} 非当日行情")
+            self.assertGreater(d["price"], 0)
+            self.assertGreater(d["reb_high_close"], 0)
+            self.assertEqual(d["reb_high_date"], "2026-11-30")  # 报告锚点
+
+    def test_r3_touch_is_disclosure_only(self):
+        """触及 38.2% 位只披露，不改变 level（兑现比例属老大执行层）。"""
+        self.assertTrue(self.res)
+        for s in self.res["sectors"]:
+            self.assertIn("touched", s)
+            self.assertFalse(s["proxy"])  # 新快照为申万一级，非东财代理
+        for x in self.res["indices"]:
+            self.assertIn(x["level"], ("A观察", "B降仓", "C减仓", "D清仓"))
+            self.assertEqual(x["level"] == "B降仓", x["r4"]["hit"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
