@@ -11,9 +11,26 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+
+
+def is_intraday(now=None):
+    """盘中判定（与 kline_cutoff 纪律一致：09:30~15:05 当日 K 未定稿）。
+    收盘后（含周末）返回 False → 快照纳入当日收盘、不再标注未收盘。"""
+    now = now or datetime.now()
+    if now.weekday() >= 5:
+        return False
+    hm = now.hour * 60 + now.minute
+    return (9 * 60 + 30) <= hm <= (15 * 60 + 5)
+
+
+# 当日 K 线可用截止日：盘中=昨收（排除当日半成品）；收盘后=当日
+_NOW = datetime.now()
+_INTRADAY = is_intraday(_NOW)
+_CUTOFF = (_NOW - timedelta(days=1)).strftime("%Y-%m-%d") if _INTRADAY else _NOW.strftime("%Y-%m-%d")
+_CUTOFF_COMPACT = _CUTOFF.replace("-", "")
 OUT = os.path.join(BASE, "data", "rebound_exit_snapshot.json")
 
 IDX = {
@@ -86,7 +103,7 @@ def fetch_sector_rt():
 
 def fetch_sector_daily(code):
     s = curl(f"https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=90.{code}"
-             f"&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end=20261130&lmt=45")
+             f"&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end={_CUTOFF_COMPACT}&lmt=45")
     try:
         return [x.split(",") for x in json.loads(s)["data"]["klines"]]
     except Exception:
@@ -95,8 +112,9 @@ def fetch_sector_daily(code):
 
 def main():
     snap = {
-        "asof": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "intraday": True,
+        "asof": _NOW.strftime("%Y-%m-%d %H:%M:%S"),
+        "intraday": _INTRADAY,
+        "kline_cutoff": _CUTOFF,
         "source": "腾讯 qt.gtimg.cn/kline + 东财 push2/push2his",
         "sw_point_unverifiable": True,
         "indices": {}, "sectors": {},
@@ -107,7 +125,7 @@ def main():
             print(f"WARN 指数实时缺失 {code}")
             continue
         d = rt[code]
-        daily = [r for r in fetch_idx_daily(code) if r[0] <= "2026-11-30"]
+        daily = [r for r in fetch_idx_daily(code) if r[0] <= _CUTOFF]
         L = meta["L"]
         post = [r for r in daily if r[0] >= meta["Ldate"]] or daily[-6:]
         hc = max(post, key=lambda r: float(r[2]))
@@ -121,8 +139,12 @@ def main():
         day_chg = None
         if hi > 0:
             day_chg = (float(daily[hi][2]) - float(daily[hi - 1][2])) / float(daily[hi - 1][2])
-        # MA5/20（含今日实时价替换最后一根）
-        closes = [float(r[2]) for r in daily] + [d["price"]]
+        # MA5/20：收盘后日线已含当日 → 直接用日线；盘中日线止于昨收 → 追加实时价。
+        # 严禁无条件追加，否则收盘后当日被算两次（MEMORY：盘中污染/重复计入铁律）。
+        _daily_has_today = bool(daily) and daily[-1][0] == _CUTOFF and not _INTRADAY
+        closes = [float(r[2]) for r in daily]
+        if not _daily_has_today:
+            closes.append(d["price"])
         ma5 = sum(closes[-5:]) / 5
         ma20 = sum(closes[-20:]) / 20
         px_vs_ma5 = (d["price"] - ma5) / ma5
@@ -133,23 +155,45 @@ def main():
             "ma5": round(ma5, 2), "ma20": round(ma20, 2),
             "px_vs_ma5_pct": round(px_vs_ma5 * 100, 2),
             "below_ma5": px_vs_ma5 < 0,
-            "reb_days": len(post) + 1,
+            "reb_days": len(post) + (0 if _daily_has_today else 1),
             "defensive_breadth_up": True,  # 报告W4：申万一级上涨家数29/31→28/31（全面补涨已启动）
         })
         snap["indices"][code] = d
 
     srt = fetch_sector_rt()
+    _sector_ok = bool(srt)
     for code, meta in SECTOR.items():
         if code not in srt:
             print(f"WARN 行业实时缺失 {code}")
             continue
         d = srt[code]
-        daily = [r for r in fetch_sector_daily(code) if r[0] <= "2026-11-30"]
+        daily = [r for r in fetch_sector_daily(code) if r[0] <= _CUTOFF]
         post = [r for r in daily if r[0] >= "2026-11-26"] or daily[-6:]
+        if not post:
+            print(f"WARN 行业日线缺失 {code}（不沿用旧值冒充收盘）")
+            continue
         hc = max(post, key=lambda r: float(r[2]))
         d["reb_high_close"] = float(hc[2])
         d["reb_high_date"] = hc[0]
         snap["sectors"][code] = d
+
+    # 行业源整体不可达时：保留上一版快照并显式打 stale 标记（带原时间戳），
+    # 绝不把盘中旧值伪装成收盘值；判据/页面须透传该标记如实披露（MEMORY：全失败禁假成功）。
+    snap["sectors_stale"] = False
+    snap["sectors_asof"] = None
+    if not _sector_ok and os.path.exists(OUT):
+        try:
+            with open(OUT, encoding="utf-8") as f:
+                prev = json.load(f)
+            if prev.get("sectors"):
+                snap["sectors"] = prev["sectors"]
+                snap["sectors_stale"] = True
+                # 时间戳必须链回行业数据真实来源（data asof），不能用落盘时间冒充，
+                # 否则页面会把盘中旧值误报为新数据（MEMORY：禁陈旧数据伪装）。
+                snap["sectors_asof"] = prev.get("sectors_asof") or prev.get("asof")
+                print("WARN 行业源不可达→沿用上版快照并标记 stale（未刷新，非收盘值）")
+        except Exception as e:
+            print(f"WARN 读取上版行业快照失败 {e}")
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(snap, f, ensure_ascii=False, indent=2)

@@ -1,32 +1,29 @@
-fetch_top200_sina	0	1		2026-11-30 15:34:59	
-check_data_fresh	0	1		2026-11-30 15:35:11	
-step2_stockscorer	0	1		2026-11-30 15:43:03	
-append_klines_latest	0	1		2026-11-30 15:51:25	
-refresh_kline_meta	0	1		2026-11-30 15:51:37	
-verify_qfq_anchor	4	0		2026-11-30 15:51:47	
-archive_fund_universe	0	1		2026-11-30 15:52:22	
-archive_fwd_snapshot	0	1		2026-11-30 15:52:22	
-generate_ai_assessment	0	1		2026-11-30 15:52:33	
-enhance_scores	0	1		2026-11-30 15:52:48	
-sector_momentum_daily	0	1		2026-11-30 15:55:17	
-apply_sector_momentum	0	1		2026-11-30 15:55:18	
-pick_portfolio	0	1		2026-11-30 15:55:29	
-gen_portfolio_report	0	1		2026-11-30 15:55:29	
-portfolio_risk	0	1		2026-11-30 15:55:30	
-track_recommendations	0	1		2026-11-30 15:56:35	
-portfolio_metrics	0	1		2026-11-30 15:56:36	
-panel_audit	0	1		2026-11-30 15:56:37	
-selfcheck_pipeline	0	1		2026-11-30 15:57:00	
-fetch_focus_list	0	1		2026-11-30 15:57:01	
-fetch_bench	0	1		2026-11-30 15:57:07	
-regime_model	0	1		2026-11-30 15:57:07	
-long_panel_ic	1	0		2026-11-30 15:57:21	
-pick_portfolio	0	1		2026-11-30 15:57:22	
-gen_portfolio_report	0	1		2026-11-30 15:57:22	
-portfolio_risk	0	1		2026-11-30 15:57:22	
-long_panel_ic	1	0		2026-11-30 15:58:10	重跑成功(参数旗标已移除,内部增量)
-long_panel_ic	1	0		2026-11-30 15:58:22	矩阵缺score_size_comb列(结构缺口,同11-25/11-27口径);行情增量本身成功
-factor_eval	1	0		2026-11-30 16:26:09	watchdog降级:29min无进度输出,后台继续跑(同11-26口径)
-gen_report_top200	0	1		2026-11-30 16:26:48	
-orphan_scan	0	1		2026-11-30 16:26:58	
-factor_eval	0	1		2026-11-30 16:28:03	
+fetch_top200_sina	0	1		2026-12-01 15:34:23	
+check_data_fresh	0	1		2026-12-01 15:34:31	
+step2_stockscorer	0	1		2026-12-01 15:43:06	
+append_klines_latest	0	1		2026-12-01 15:50:13	
+refresh_kline_meta	0	1		2026-12-01 15:50:45	
+verify_qfq_anchor	4	0		2026-12-01 15:51:31	
+archive_fund_universe	0	1		2026-12-01 15:52:10	
+archive_fwd_snapshot	0	1		2026-12-01 15:52:16	
+generate_ai_assessment	0	1		2026-12-01 15:52:22	
+enhance_scores	0	1		2026-12-01 15:52:35	
+sector_momentum_daily	0	1		2026-12-01 15:54:55	
+apply_sector_momentum	0	1		2026-12-01 15:55:02	
+pick_portfolio	0	1		2026-12-01 15:55:14	
+gen_portfolio_report	0	1		2026-12-01 15:55:20	
+portfolio_risk	0	1		2026-12-01 15:55:24	
+track_recommendations	0	1		2026-12-01 15:56:46	
+panel_audit	0	1		2026-12-01 15:56:54	
+selfcheck_pipeline	0	1		2026-12-01 15:57:01	
+fetch_focus_list	0	1		2026-12-01 15:57:06	
+fetch_bench	0	1		2026-12-01 15:57:15	
+regime_model	0	1		2026-12-01 15:57:21	
+pick_portfolio	0	1		2026-12-01 15:57:28	
+gen_report_top200	0	1		2026-12-01 15:58:12	
+long_panel_ic	0	1		2026-12-01 15:58:44	新鲜度 18d < 7d，按设计跳过重建（非漏跑）
+portfolio_metrics	0	1		2026-12-01 15:59:43	
+long_panel_ic	1	0		2026-12-01 15:59:43	矩阵缺 score_size_comb 列，recompute_ic_long_v2 拒绝绕过（同 11-25/27/30 结构缺口）
+orphan_scan	0	1		2026-12-01 15:59:54	
+factor_eval	1	0		2026-12-01 16:30:47	watchdog 降级：>29min 无进度输出（后台任务仍在跑，历史 29-36min 自行完成）；权重不随日链变，报告侧按陈旧口径占位
+factor_eval	0	1		2026-12-01 16:47:43	watchdog误判(>29min无进度)已排除:后台任务实际完成,factor_ic.json generated_at=2026-12-01 16:32:21,date=12-01,n_snapshots=104,snapshot_range至12-01

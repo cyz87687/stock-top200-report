@@ -158,6 +158,8 @@ def compute(snap):
             "proxy": True,
         })
     out["sw_point_unverifiable"] = bool(snap.get("sw_point_unverifiable", True))
+    out["sectors_stale"] = bool(snap.get("sectors_stale", False))
+    out["sectors_asof"] = snap.get("sectors_asof")
     return out
 
 
@@ -260,6 +262,14 @@ def render_html(res):
                  '<th style="text-align:right;padding:4px 8px;">涨跌</th><th style="text-align:right;padding:4px 8px;">回撤/线</th>'
                  '<th style="text-align:center;padding:4px 8px;">R2</th></tr></thead><tbody>'
                  + "".join(sec_rows) + '</tbody></table>')
+
+    if res.get("sectors_stale"):
+        _sa = res.get("sectors_asof") or "—"
+        sec_table = ('<div style="margin-top:6px;padding:6px 10px;background:rgba(245,158,11,0.10);'
+                     'border-left:3px solid #f59e0b;border-radius:5px;font-size:10px;'
+                     'color:#fbbf24;line-height:1.7;">⚠️ <b>行业源不可达，本表沿用上一版快照（'
+                     + _sa + '，盘中值），未刷新为今日收盘</b>；R2 判定仅供参考，不可当作收盘确认。'
+                     '上方指数表已更新为今日收盘。</div>') + sec_table
 
     sw_note = ('<div style="margin-top:8px;padding:7px 10px;background:rgba(148,163,184,0.07);'
                'border-left:3px solid #64748b;border-radius:5px;font-size:10px;color:#94a3b8;line-height:1.7;">'
