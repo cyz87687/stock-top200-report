@@ -122,3 +122,6 @@ ywd73zn8
 # v5.2 三隐患研究层产物（监控清单 + 影子对照，可复现证据）
 !data/gq_neg_monitor_2026-11-27.json
 !data/top50_shadow_compare_2026-11-27.json
+
+# 反弹离场信号快照（2026-12-01 老大指令，判据可复算证据）
+!data/rebound_exit_snapshot.json

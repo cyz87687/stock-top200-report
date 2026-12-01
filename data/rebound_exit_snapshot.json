@@ -1,0 +1,125 @@
+{
+  "asof": "2026-12-01 11:32:05",
+  "intraday": true,
+  "source": "腾讯 qt.gtimg.cn/kline + 东财 push2/push2his",
+  "sw_point_unverifiable": true,
+  "indices": {
+    "sh000001": {
+      "name": "上证指数",
+      "price": 3651.21,
+      "prev": 3674.49,
+      "high": 3667.18,
+      "low": 3640.41,
+      "chg_pct": -0.63,
+      "amount_yi": 5677.1947,
+      "quote_time": "20261201113200",
+      "reb_high_close": 3674.49,
+      "reb_high_date": "2026-11-30",
+      "vol_ratio_at_high": 1.254,
+      "day_chg_at_high": 0.0189,
+      "ma5": 3577.11,
+      "ma20": 3608.99,
+      "px_vs_ma5_pct": 2.07,
+      "below_ma5": false,
+      "reb_days": 4,
+      "defensive_breadth_up": true
+    },
+    "sz399006": {
+      "name": "创业板指",
+      "price": 2484.04,
+      "prev": 2542.18,
+      "high": 2528.0,
+      "low": 2483.61,
+      "chg_pct": -2.29,
+      "amount_yi": 3339.628,
+      "quote_time": "20261201113130",
+      "reb_high_close": 2542.18,
+      "reb_high_date": "2026-11-30",
+      "vol_ratio_at_high": 1.356,
+      "day_chg_at_high": 0.0402,
+      "ma5": 2368.72,
+      "ma20": 2393.47,
+      "px_vs_ma5_pct": 4.87,
+      "below_ma5": false,
+      "reb_days": 4,
+      "defensive_breadth_up": true
+    },
+    "sh000688": {
+      "name": "科创50",
+      "price": 1375.87,
+      "prev": 1422.0,
+      "high": 1407.01,
+      "low": 1375.78,
+      "chg_pct": -3.24,
+      "amount_yi": 695.023,
+      "quote_time": "20261201113200",
+      "reb_high_close": 1422.0,
+      "reb_high_date": "2026-11-30",
+      "vol_ratio_at_high": 1.55,
+      "day_chg_at_high": 0.0563,
+      "ma5": 1300.05,
+      "ma20": 1269.01,
+      "px_vs_ma5_pct": 5.83,
+      "below_ma5": false,
+      "reb_days": 21,
+      "defensive_breadth_up": true
+    },
+    "sh000300": {
+      "name": "沪深300",
+      "price": 4077.44,
+      "prev": 4114.32,
+      "high": 4096.17,
+      "low": 4066.61,
+      "chg_pct": -0.9,
+      "amount_yi": 3122.3846,
+      "quote_time": "20261201113200",
+      "reb_high_close": 4114.32,
+      "reb_high_date": "2026-11-30",
+      "vol_ratio_at_high": 1.367,
+      "day_chg_at_high": 0.0126,
+      "ma5": 4010.72,
+      "ma20": 4018.77,
+      "px_vs_ma5_pct": 1.66,
+      "below_ma5": false,
+      "reb_days": 4,
+      "defensive_breadth_up": true
+    }
+  },
+  "sectors": {
+    "BK1036": {
+      "name": "半导体",
+      "price": 2200.59,
+      "chg_pct": -2.0,
+      "reb_high_close": 2245.42,
+      "reb_high_date": "2026-11-30"
+    },
+    "BK1037": {
+      "name": "消费电子",
+      "price": 1741.92,
+      "chg_pct": -1.74,
+      "reb_high_close": 1772.75,
+      "reb_high_date": "2026-11-30"
+    },
+    "BK0736": {
+      "name": "通信服务",
+      "price": 940.11,
+      "chg_pct": -2.02,
+      "reb_high_close": 959.49,
+      "reb_high_date": "2026-11-30"
+    },
+    "BK0910": {
+      "name": "专用设备",
+      "price": 2810.61,
+      "chg_pct": -1.31,
+      "reb_high_close": 2847.78,
+      "reb_high_date": "2026-11-30"
+    },
+    "BK0447": {
+      "name": "互联网服务",
+      "price": 25707.83,
+      "chg_pct": -1.78,
+      "reb_high_close": 26174.01,
+      "reb_high_date": "2026-11-30"
+    }
+  }
+}

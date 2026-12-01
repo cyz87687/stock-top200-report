@@ -5242,7 +5242,11 @@ html_parts.append(f'''
             —— 与左侧分位口径数字不同是既定设计（分位每日必然有 S 有 D，绝对档则随整体水位漂移）。
             评级仅表"当日相对强弱"，实际仓位由上方市场状态统一决定。</span>
         </div>
-        {_weight_strip_html}
+        <!-- 2026-12-01 老大指令：权重条下沉页脚（信息去重）；首屏仅留锚点，内容仍在主页（披露不可迁） -->
+        <div style="margin-top:10px;font-size:10px;color:#64748b;">
+            ⚖️ <a href="#sec-must-read" style="color:#38bdf8;text-decoration:none;">当前评分维度与权重（7 生效维 · Σ=100%）→ 见页底</a>
+            ｜ 🔴 <a href="#sec-must-read" style="color:#f87171;text-decoration:none;">目标周期 h=20 证据状态（必读）→ 见页底</a>
+        </div>
     </div>
 ''')
 
@@ -6628,6 +6632,27 @@ _review_card_html = f'''
 html_parts.append(_review_card_html)
 _detail_append(_review_card_html)
 
+# ===== 2026-12-01 老大指令：复盘点评新增「反弹离场信号」专项判断 =====
+# 判据唯一实现在 rebound_exit_signal.py；页面只消费 render_html() 输出，不重算。
+# 行情快照由 fetch_exit_snapshot.py 落盘（带时间戳）；快照缺失则整块不渲染（fail-closed，
+#   ⚠️ 与日更 12/14 步 fail-open 不同——这是交易纪律判断，宁缺勿用旧数据冒充实时）。
+_rebound_card_html = ""
+try:
+    import rebound_exit_signal as _res
+    _res_snap = _res.load_snapshot()
+    _res_out = _res.compute(_res_snap)
+    if _res_out:
+        _rebound_card_html = _res.render_html(_res_out)
+        print(f"✅ 反弹离场信号卡片已渲染（快照 {_res_out.get('asof')}，"
+              f"指数 {len(_res_out.get('indices', []))} / 行业 {len(_res_out.get('sectors', []))}）")
+    else:
+        print("⚠️ 反弹离场信号快照缺失 → 不渲染专项卡片（fail-closed）")
+except Exception as _re:
+    print(f"⚠️ 反弹离场信号卡片渲染失败: {type(_re).__name__}: {_re}")
+if _rebound_card_html:
+    html_parts.append(_rebound_card_html)
+    _detail_append(_rebound_card_html)
+
 # ===== round109 市场状态与风险预算卡片（紧接复盘点评，属"每日解读"层）=====
 # 位置理由：复盘点评讲"今天发生了什么"（后视），本卡片讲"当前风险刻度与可执行的敞口上限"，
 #   两者相邻便于读者对照「今日情绪 82 分」vs「当前风险刻度」是否背离。
@@ -7035,9 +7060,9 @@ if quant_json or ai_pick_names:
 #   `SHOW_LEGACY_3LINES=False`（当前配置）时 `_legacy_3lines_html` 整块不输出，
 #   若横幅写在那块里就会随之一并消失 —— 而它恰恰是「这个组合能不能用」的判断依据，
 #   属最高优先级披露，**不得依附于任何可选区块**。
-if _ev_gap:
-    html_parts.append(f'<div class="chart-card" style="padding:14px 16px;margin:14px 0;">'
-                      f'{_ev_gap}</div>')
+# 2026-12-01 老大指令：主页重复信息下沉 —— 本横幅从首屏移到页脚「必读披露」区（见页底 sec-must-read）。
+#   披露不可迁铁律仍满足：内容留在主页（只是位置下移），首屏保留锚点链接，绝不删除/迁去分析页。
+#   ⚠️ 不再在此 append —— 统一在页脚 sec-must-read 区块输出，避免首屏+页脚重复。
 
 # round133 裁决 2：记下组合区块在 detail 收集器里的起点。
 #   计算照常生成（依赖链完整），若依据产物日期与数据日期不一致，
@@ -13237,6 +13262,20 @@ try:
 
 except Exception as _e:
     pass
+
+# ===== 2026-12-01 老大指令：主页重复信息下沉至页底「必读披露」区 =====
+# 把首屏的「当前评分维度与权重」权重条 + 「目标周期 h=20 证据状态（必读）」移到这里。
+# 披露不可迁铁律：两块内容仍在主页（仅位置下移），首屏已留锚点 → 不删除、不迁去分析页。
+_must_read_parts = []
+_must_read_parts.append('<div class="chart-card" id="sec-must-read" style="padding:16px;margin:14px 0;">'
+                        '<div style="font-size:13px;font-weight:800;color:#e2e8f0;margin-bottom:10px;">'
+                        '📌 必读披露 · 评分口径与证据状态（由首屏下沉，内容未删减）</div>')
+_must_read_parts.append(_weight_strip_html)
+if _ev_gap:
+    _must_read_parts.append(f'<div style="margin-top:14px;padding:14px;background:rgba(239,68,68,0.06);'
+                            f'border-radius:8px;">{_ev_gap}</div>')
+_must_read_parts.append('</div>')
+html_parts.append("".join(_must_read_parts))
 
 html_parts.append('''
     <!-- A2 元信息下沉: 版本号/数据源/口径说明全部收进页脚 -->
