@@ -45,8 +45,10 @@ class TestExitSignalCloseState(unittest.TestCase):
             d = self.snap["sectors"][code]
             self.assertEqual(str(d["quote_time"])[:8], cutoff, f"{code} 非当日行情")
             self.assertGreater(d["price"], 0)
-            self.assertGreater(d["reb_high_close"], 0)
-            self.assertEqual(d["reb_high_date"], "2026-11-30")  # 报告锚点
+            # 反弹高点是「起涨以来最高收盘」，不得退化成前一日收盘（12-02 实证）
+            self.assertGreaterEqual(d["reb_high_close"], d["prev"])
+            self.assertGreaterEqual(d["reb_high_close"], d["price"])
+            self.assertGreaterEqual(d["reb_high_date"], "2026-11-26")
 
     def test_r3_touch_is_disclosure_only(self):
         """触及 38.2% 位只披露，不改变 level（兑现比例属老大执行层）。"""

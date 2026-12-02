@@ -1,29 +1,30 @@
-fetch_top200_sina	0	1		2026-12-01 15:34:23	
-check_data_fresh	0	1		2026-12-01 15:34:31	
-step2_stockscorer	0	1		2026-12-01 15:43:06	
-append_klines_latest	0	1		2026-12-01 15:50:13	
-refresh_kline_meta	0	1		2026-12-01 15:50:45	
-verify_qfq_anchor	4	0		2026-12-01 15:51:31	
-archive_fund_universe	0	1		2026-12-01 15:52:10	
-archive_fwd_snapshot	0	1		2026-12-01 15:52:16	
-generate_ai_assessment	0	1		2026-12-01 15:52:22	
-enhance_scores	0	1		2026-12-01 15:52:35	
-sector_momentum_daily	0	1		2026-12-01 15:54:55	
-apply_sector_momentum	0	1		2026-12-01 15:55:02	
-pick_portfolio	0	1		2026-12-01 15:55:14	
-gen_portfolio_report	0	1		2026-12-01 15:55:20	
-portfolio_risk	0	1		2026-12-01 15:55:24	
-track_recommendations	0	1		2026-12-01 15:56:46	
-panel_audit	0	1		2026-12-01 15:56:54	
-selfcheck_pipeline	0	1		2026-12-01 15:57:01	
-fetch_focus_list	0	1		2026-12-01 15:57:06	
-fetch_bench	0	1		2026-12-01 15:57:15	
-regime_model	0	1		2026-12-01 15:57:21	
-pick_portfolio	0	1		2026-12-01 15:57:28	
-gen_report_top200	0	1		2026-12-01 15:58:12	
-long_panel_ic	0	1		2026-12-01 15:58:44	新鲜度 18d < 7d，按设计跳过重建（非漏跑）
-portfolio_metrics	0	1		2026-12-01 15:59:43	
-long_panel_ic	1	0		2026-12-01 15:59:43	矩阵缺 score_size_comb 列，recompute_ic_long_v2 拒绝绕过（同 11-25/27/30 结构缺口）
-orphan_scan	0	1		2026-12-01 15:59:54	
-factor_eval	1	0		2026-12-01 16:30:47	watchdog 降级：>29min 无进度输出（后台任务仍在跑，历史 29-36min 自行完成）；权重不随日链变，报告侧按陈旧口径占位
-factor_eval	0	1		2026-12-01 16:47:43	watchdog误判(>29min无进度)已排除:后台任务实际完成,factor_ic.json generated_at=2026-12-01 16:32:21,date=12-01,n_snapshots=104,snapshot_range至12-01
+fetch_top200_sina	0	1		2026-12-02 15:34:45	5385母体/1916主力池
+check_data_fresh	0	1		2026-12-02 15:34:53	交易日2026-12-02 覆盖率100%
+step2_stockscorer	0	1		2026-12-02 15:46:47	top200_scored_2026-12-02.json, 11m47s
+append_klines_latest	0	1		2026-12-02 15:55:15	3片699+700+737=2136只 0失败 新增2026-12-02
+refresh_kline_meta	0	1		2026-12-02 15:55:24	截面327 date_range至2026-12-02
+verify_qfq_anchor	4	0		2026-12-02 15:55:50	轮转覆盖率11.27% 同11-25/30/12-01口径降级
+archive_fund_universe	0	1		2026-12-02 15:56:10	3片合并2114只主档
+archive_fwd_snapshot	0	1		2026-12-02 15:56:15	1912行 fwd_pe 1631/pe_ladder 1170
+generate_ai_assessment	0	1		2026-12-02 15:56:21	fallback=True LLM InvalidSubscription订阅过期 页面徽标留痕
+enhance_scores	0	1		2026-12-02 15:56:35	model v5.4-four-boundary-fix S:11 A:204 B:627 C:704 D:366
+sector_momentum_daily	0	1		2026-12-02 15:59:19	板块动量日更 rc=0
+apply_sector_momentum	0	1		2026-12-02 15:59:19	映射命中1908/1912
+pick_portfolio	0	1		2026-12-02 15:59:26	首跑STALE_DATE_HIDDEN(风险预算日期12-01≠12-02), regime后重跑
+gen_portfolio_report	0	1		2026-12-02 15:59:31	首跑空占位,regime后重跑
+portfolio_risk	0	1		2026-12-02 15:59:31	首跑,regime后重跑
+track_recommendations	0	1		2026-12-02 16:00:42	T+1/T+5/T+20 rc=0
+panel_audit	0	1		2026-12-02 16:00:53	panel末日10-30, 2生效维度无列(35%)同口径注记
+selfcheck_pipeline	0	1		2026-12-02 16:01:00	v3.3 全部通过
+fetch_focus_list	0	1		2026-12-02 16:01:05	40只(池内31/池外9)
+fetch_bench	0	1		2026-12-02 16:01:14	4/4至2026-12-02
+regime_model	0	1		2026-12-02 16:01:19	四指数一致·高波动市
+pick_portfolio	0	1		2026-12-02 16:01:37	regime后重跑恢复
+gen_portfolio_report	0	1		2026-12-02 16:01:37	重跑28864字符 momentum/reversal恢复
+portfolio_risk	0	1		2026-12-02 16:01:37	regime后重跑
+portfolio_metrics	0	1		2026-12-02 16:02:11	组合日频指标已落盘
+long_panel_ic	1	0		2026-12-02 16:02:24	行情增量cached=2005 rc=0; recompute失败=矩阵缺score_size_comb列(同11-25/27/30/12-01结构缺口)
+orphan_scan	0	1		2026-12-02 16:02:30	orphan 0
+factor_eval	1	0		2026-12-02 16:02:52	watchdog降级:后台运行中(历史29-36min自行完成),权重不随日链变
+gen_report_top200	0	1		2026-12-02 16:03:16	1912只 S:96 A:191 B:669 C:727 D:229; analysis页已同步
+factor_eval	0	1		2026-12-02 16:30:39	watchdog降级已排除:后台29m33s自行完成rc=0,21因子x3周期,date=2026-12-02,晚于报告定稿

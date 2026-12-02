@@ -311,14 +311,16 @@ def render_html(res):
         _touch_txt = ("、".join(f'{s["name"]}当日最高 {s["high"]:.2f} ≥ {s["resistance"]:.0f}'
                                for s in _touched) + " → 38.2% 位已被触及，按老大纪律先兑现一部分"
                       if _touched else "当日行业最高价均未达 38.2% 位")
+        _basis = next((s.get("reb_high_basis") for s in res["sectors"]
+                       if s.get("reb_high_basis")), "起涨以来最高收盘")
         _idx50 = next((x for x in res["indices"] if x["code"] == "sh000001"), None)
         _idx50_txt = (f'指数 50% 位 {RESISTANCE["指数50位"]:.0f}，上证现价 {_idx50["price"]:.2f}'
                       ' 未达，须滞涨且量缩才全面兑现') if _idx50 else '指数 50% 位状态缺数，不下结论'
         sw_note = ('<div style="margin-top:8px;padding:7px 10px;background:rgba(148,163,184,0.07);'
                    'border-left:3px solid #64748b;border-radius:5px;font-size:10px;color:#94a3b8;line-height:1.7;">'
                    '📌 <b style="color:#cbd5e1;">口径边界</b>：行业表已改用<b>申万一级</b>实时点位'
-                   '（腾讯 qt.gtimg.cn pt 板块，与用户给定的 6836/1829 同口径），反弹高点取前一交易日收盘'
-                   '（报告锚点 2026-11-30）。' + _touch_txt +
+                   '（腾讯 qt.gtimg.cn pt 板块，与用户给定的 6836/1829 同口径），反弹高点口径：'
+                   + _basis + '。' + _touch_txt +
                    '。R3 触及仅作事实披露，<b>不代判兑现比例、不改变离场档位</b>；'
                    + _idx50_txt + '。阈值均为老大给定的交易纪律，非模型 alpha。</div>')
 

@@ -181,16 +181,31 @@ def main():
         str(v.get("quote_time", ""))[:8] == _CUTOFF_COMPACT for v in srt.values())
     if srt and not _sector_ok:
         print("WARN 行业行情时间戳不等于口径日 → 不采信，沿用上版并标 stale")
+    # 反弹高点是「起涨以来最高收盘」，不能退化成「前一交易日收盘」：
+    # 12-01 前收恰好=11-30 高点故无误；12-02 前收已是 12-01，若仍取前收会把
+    # 高点从 6852.65 降到 6693.90，回撤算成负数（伪信号）。
+    # pt 板块 kline 只返回当日一根 → 从上版同口径快照继承历史高点，收盘后才允许刷新。
+    prev_sec = {}
+    if os.path.exists(OUT):
+        try:
+            with open(OUT, encoding="utf-8") as f:
+                prev_sec = (json.load(f).get("sectors") or {})
+        except Exception:
+            prev_sec = {}
     for code, meta in SECTOR.items():
         if code not in srt:
             print(f"WARN 行业实时缺失 {code}")
             continue
         d = srt[code]
-        # 反弹高点取前一交易日收盘；12-01 的前收=11-30，正是报告识别的反弹高点日。
-        hreb = float(d.get("prev") or d["price"])
+        old = prev_sec.get(code) or {}
+        cands = [(float(d.get("prev") or d["price"]), _prev_bday(_CUTOFF)),
+                 (float(old.get("reb_high_close") or 0), old.get("reb_high_date") or "")]
+        if not _INTRADAY:
+            cands.append((d["price"], _CUTOFF))  # 收盘定稿后才可刷新高点
+        hreb, hdate = max(cands, key=lambda t: t[0])
         d["reb_high_close"] = round(hreb, 2)
-        d["reb_high_date"] = _prev_bday(_CUTOFF)
-        d["reb_high_basis"] = "前一交易日收盘（报告锚点 2026-11-30）"
+        d["reb_high_date"] = hdate
+        d["reb_high_basis"] = "起涨以来最高收盘（同口径旧快照继承 + 当日收盘刷新）"
         snap["sectors"][code] = d
 
     # 行业源整体不可达时：保留上一版快照并显式打 stale 标记（带原时间戳），
