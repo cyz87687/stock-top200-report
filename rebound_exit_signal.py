@@ -121,7 +121,10 @@ def compute(snap):
         #   强行算触发会与报告 T1"科创50持续天数仍在正常区(P75=26日)"冲突。仅作披露。
         # R4d 防御补涨 + 领涨破5日线
         below_ma5 = bool(lv.get("below_ma5"))
-        defensive_up = bool(lv.get("defensive_breadth_up"))
+        # 防御补涨由当日申万一级行业涨跌现算（唯一数据在快照 defensive_breadth）；
+        # 旧快照无该字段时回退其写死值，但那属历史口径，仅兼容不新生成。
+        defensive_up = bool((snap.get("defensive_breadth") or {}).get(
+            "flag", lv.get("defensive_breadth_up", False)))
         r4d_hit = below_ma5 and defensive_up
         flags = [x for x, h in [("量能顶背离", r4a_hit), ("末端暴阳", r4b_hit),
                                 ("时间窗口", r4c_hit), ("防御补涨+破5日线", r4d_hit)] if h]
@@ -172,6 +175,7 @@ def compute(snap):
             "proxy": code.startswith("BK"),  # 旧东财代理快照才标 True
         })
     out["sw_point_unverifiable"] = bool(snap.get("sw_point_unverifiable", True))
+    out["defensive_breadth"] = snap.get("defensive_breadth") or {}
     out["sectors_stale"] = bool(snap.get("sectors_stale", False))
     out["sectors_asof"] = snap.get("sectors_asof")
     return out
@@ -239,10 +243,15 @@ def render_html(res):
         _vr = x["vol_ratio_at_high"] if x["vol_ratio_at_high"] is not None else "—"
         _over = "(已超8~15窗口)" if x.get("r4c_over") else ""
         _lc = "#22c55e" if x["level"] == "A观察" else "#f59e0b"
+        _db = res.get("defensive_breadth") or {}
+        _db_txt = (f' · 防御组 {_db["defensive_mean"]:+.2f}% vs 成长组 {_db["growth_mean"]:+.2f}%'
+                   f'（涨 {_db["defensive_up"]}/{_db["defensive_n"]}）'
+                   if _db.get("defensive_mean") is not None
+                   else ' · 防御补涨缺数(fail-closed，不计触发)')
         _ev = (f'回吐 {x["retr_pct"]:.1f}% · 回撤 {x["dd_pct"]:.2f}% · '
                f'高点 {x["reb_high"]:.2f}@{x["reb_high_date"]} · MA5 {x["ma5"]:.2f}'
                f'({x["px_vs_ma5_note"]}) · 量比@高 {_vr} · 高点日涨 {_dc_txt} · '
-               f'起涨 {x["reb_days"]}日{_over}')
+               f'起涨 {x["reb_days"]}日{_over}' + _db_txt)
 
         def _badge(hit, label):
             col = "#ef4444" if hit else "#22c55e"
@@ -343,7 +352,7 @@ def render_html(res):
   {sw_note}
   <div style="margin-top:8px;font-size:10px;color:#64748b;line-height:1.6;">
     ⚠️ 本专项为<b>历史统计阈值的事实陈述与交易纪律</b>，非模型 alpha、不构成"经验证信号"；
-    四次规则均为先验裁决，未经 walkforward，禁止量化仓位/胜率承诺。数据源：腾讯 qt.gtimg.cn（指数 + 申万一级行业），可复算。
+    四次规则均为先验裁决，未经 walkforward，禁止量化仓位/胜率承诺。R4d 的「防御补涨」由当日申万一级行业涨跌现算（防御组均值 &gt; 成长组均值且上涨家数 ≥ 半数），接口不可达时不计触发；该量化口径为实现细节、可裁决调整。数据源：腾讯 qt.gtimg.cn（指数 + 申万一级行业），可复算。
   </div>
 </div>'''
 

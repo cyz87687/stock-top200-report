@@ -50,6 +50,21 @@ class TestExitSignalCloseState(unittest.TestCase):
             self.assertGreaterEqual(d["reb_high_close"], d["price"])
             self.assertGreaterEqual(d["reb_high_date"], "2026-11-26")
 
+    def test_defensive_breadth_is_data_driven(self):
+        """R4d 防御补涨不得写死 True：必须由当日申万一级行业涨跌现算。"""
+        db = self.snap.get("defensive_breadth")
+        self.assertTrue(db, "快照缺 defensive_breadth")
+        if db.get("defensive_mean") is None:
+            self.assertFalse(db["flag"])  # 接口不可达必须 fail-closed
+        else:
+            self.assertEqual(db["flag"],
+                             db["defensive_mean"] > db["growth_mean"]
+                             and db["defensive_up"] >= db["defensive_n"] / 2)
+        for x in self.res["indices"]:
+            below = x.get("px_vs_ma5_note") == "破5日线"
+            self.assertEqual("防御补涨+破5日线" in x["r4"]["flags"],
+                             bool(below and db["flag"]))
+
     def test_r3_touch_is_disclosure_only(self):
         """触及 38.2% 位只披露，不改变 level（兑现比例属老大执行层）。"""
         self.assertTrue(self.res)

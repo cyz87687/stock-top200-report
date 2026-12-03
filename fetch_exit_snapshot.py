@@ -59,6 +59,15 @@ def _prev_bday(ds):
     return d.strftime("%Y-%m-%d")
 
 
+# R4d「防御板块补涨」的量化口径（申万一级，腾讯行业榜实时涨跌）：
+#   防御组均值 > 领涨成长组均值 且 防御组上涨家数 ≥ 半数 → 补涨成立。
+# 2026-12-03 前该标志在脚本里写死 True（依据 12-01 报告 W4），属陈旧事实
+# 冒充当日实时数据，已从根上改为数据驱动；接口不可达 fail-closed=False。
+DEFENSIVE = ["食品饮料", "医药生物", "公用事业", "银行", "家用电器",
+             "交通运输", "农林牧渔", "美容护理", "纺织服饰", "商贸零售"]
+GROWTH = ["电子", "通信", "计算机", "机械设备", "电力设备", "国防军工", "传媒"]
+
+
 def curl(url, gbk=False):
     cmd = ["curl", "-sS", "-m", "15", "-A", "Mozilla/5.0", url]
     if gbk:
@@ -69,6 +78,31 @@ def curl(url, gbk=False):
         return s
     except Exception:
         return ""
+
+
+def fetch_defensive_breadth():
+    """申万一级行业实时涨跌 → 防御补涨标志（R4d 的唯一数据来源）。"""
+    u = ("https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank"
+         "?board_type=hy&sort_type=price&direct=down&offset=0&count=40")
+    s = curl(u)
+    try:
+        rows = json.loads(s)["data"]["rank_list"]
+        m = {x["name"]: float(x["zdf"]) for x in rows}
+    except Exception:
+        return None
+    d = [m[k] for k in DEFENSIVE if k in m]
+    g = [m[k] for k in GROWTH if k in m]
+    if len(d) < 5 or len(g) < 5:
+        return None
+    dm, gm = sum(d) / len(d), sum(g) / len(g)
+    up = sum(1 for v in d if v > 0)
+    return {
+        "flag": bool(dm > gm and up >= len(d) / 2),
+        "defensive_mean": round(dm, 3), "growth_mean": round(gm, 3),
+        "defensive_up": up, "defensive_n": len(d), "growth_n": len(g),
+        "source": "腾讯 proxy.finance.qq.com 申万一级行业榜（当日涨跌）",
+        "count": len(rows),
+    }
 
 
 def fetch_idx_rt():
@@ -134,6 +168,17 @@ def main():
         "sw_point_unverifiable": False,
         "indices": {}, "sectors": {},
     }
+    _br = fetch_defensive_breadth()
+    if _br:
+        snap["defensive_breadth"] = _br
+    else:
+        # 行业榜不可达 → fail-closed=False，严禁沿用写死 True 制造假信号
+        snap["defensive_breadth"] = {
+            "flag": False, "defensive_mean": None, "growth_mean": None,
+            "defensive_up": None, "defensive_n": 0, "growth_n": 0,
+            "source": "行业榜不可达 → fail-closed=False", "count": 0,
+        }
+        print("WARN 防御补涨行业榜不可达 → R4d 标志 fail-closed=False")
     rt = fetch_idx_rt()
     for code, meta in IDX.items():
         if code not in rt:
@@ -171,7 +216,7 @@ def main():
             "px_vs_ma5_pct": round(px_vs_ma5 * 100, 2),
             "below_ma5": px_vs_ma5 < 0,
             "reb_days": len(post) + (0 if _daily_has_today else 1),
-            "defensive_breadth_up": True,  # 报告W4：申万一级上涨家数29/31→28/31（全面补涨已启动）
+            "defensive_breadth_up": bool(snap["defensive_breadth"]["flag"]),
         })
         snap["indices"][code] = d
 
