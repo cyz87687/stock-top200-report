@@ -1,29 +1,49 @@
-fetch_top200_sina	0	1	60	2026-12-03 15:33:59	主力池1850只 无观察池
-check_data_fresh	0	1	5	2026-12-03 15:33:59	交易日2026-12-03 覆盖率100%
-step2_stockscorer	0	1	386	2026-12-03 15:40:37	top200_scored_2026-12-03.json, 6m26s
-append_klines_latest	0	1	409	2026-12-03 15:47:46	3片699+700+737=2136只 0失败 新增2026-12-03
-refresh_kline_meta	0	1	10	2026-12-03 15:47:47	截面更新至2026-12-03
-verify_qfq_anchor	0	1	30	2026-12-03 15:48:16	覆盖率11.27% 与历史同口径, 本轮rc=0
-archive_fund_universe	0	1	30	2026-12-03 15:48:30	3片合并2114只主档
-archive_fwd_snapshot	0	1	20	2026-12-03 15:48:35	1847行 fwd_pe 1579/pe_ladder 1118
-generate_ai_assessment	0	1	30	2026-12-03 15:48:43	fallback=True LLM订阅过期 页面徽标留痕
-enhance_scores	0	1	30	2026-12-03 15:48:53	model v5.4
-sector_momentum_daily	0	1	5	2026-12-03 15:51:21	板块动量日更 rc=0
-apply_sector_momentum	0	1	5	2026-12-03 15:51:22	映射应用完成
-pick_portfolio	0	1	10	2026-12-03 15:52:43	首跑STALE_DATE_HIDDEN(风险预算日期12-02≠12-03), regime后重跑
-gen_portfolio_report	0	1	5	2026-12-03 15:52:43	首跑空占位,regime后重跑
-portfolio_risk	0	1	5	2026-12-03 15:52:43	首跑,regime后重跑
-track_recommendations	0	1	30	2026-12-03 15:52:43	T+1/T+5/T+20 rc=0
-panel_audit	0	1	10	2026-12-03 15:52:43	2生效维度无列(35%)同口径注记
-selfcheck_pipeline	0	1	10	2026-12-03 15:52:43	v3.3 全部通过
-fetch_focus_list	0	1	30	2026-12-03 15:53:03	40只(池内14/池外26)
-fetch_bench	0	1	20	2026-12-03 15:53:03	4/4至2026-12-03
-regime_model	0	1	10	2026-12-03 15:53:03	高波动市
-pick_portfolio	0	1	15	2026-12-03 15:53:10	regime后重跑恢复
-gen_portfolio_report	0	1	10	2026-12-03 15:53:10	重跑28623字符 momentum/reversal恢复
-portfolio_risk	0	1	5	2026-12-03 15:53:10	regime后重跑
-portfolio_metrics	0	1	20	2026-12-03 15:53:11	组合日频指标已落盘
-long_panel_ic	1	0	30	2026-12-03 15:53:49	行情增量cached=2005 rc=0; recompute失败=矩阵缺score_size_comb列(同11-25/27/30/12-01/02结构缺口)
-orphan_scan	0	1	5	2026-12-03 15:53:49	orphan 0
-factor_eval	0	1	1790	2026-12-03 16:22:44	显式后台29m50s自行完成rc=0, 21因子x3周期 date=2026-12-03
-gen_report_top200	0	1	30	2026-12-03 16:23:27	报告已生成 index.html已更新
+fetch_top200_sina	0	1	1796384450	2026-12-04 19:40:50	
+fetch_top200_sina	0	1		2026-12-04 19:41:00	主力池2034只 无观察池
+check_data_fresh	0	1	0	2026-12-04 19:41:01	交易日新鲜度守卫
+step2_stockscorer	0	1	1264	2026-12-04 20:02:07	step2 1264s
+step2_stockscorer	0	1		2026-12-04 20:04:25	手工分批补跑
+append_klines_latest	0	1		2026-12-04 20:09:21	3片 699+700+737=2136只 0失败 新增2026-12-04
+refresh_kline_meta	0	1	1	2026-12-04 20:09:27	
+verify_qfq_anchor	4	0	16	2026-12-04 20:09:43	
+verify_qfq_anchor	4	0		2026-12-04 20:09:47	覆盖率11.27% 轮转未覆盖≠已通过 同历史口径
+archive_fund_universe	0	1		2026-12-04 20:10:06	3片合并主档
+archive_fwd_snapshot	0	1		2026-12-04 20:10:06	
+generate_ai_assessment	0	1	1	2026-12-04 20:10:12	
+enhance_scores	0	1	10	2026-12-04 20:10:22	
+sector_momentum_daily	0	1	114	2026-12-04 20:12:16	
+apply_sector_momentum	0	1	0	2026-12-04 20:12:16	
+generate_ai_assessment	0	1		2026-12-04 20:12:24	fallback=True LLM订阅过期 页面徽标留痕
+pick_portfolio	0	1	0	2026-12-04 20:12:25	产物日期=2026-12-04
+gen_portfolio_report	0	1		2026-12-04 20:12:25	独立记账 P0-5
+portfolio_risk	0	1		2026-12-04 20:12:25	
+portfolio_metrics	0	1		2026-12-04 20:12:26	
+track_recommendations	0	1		2026-12-04 20:13:26	
+panel_audit	0	1		2026-12-04 20:13:27	
+selfcheck_pipeline	0	1		2026-12-04 20:13:42	
+fetch_bench	0	1		2026-12-04 20:13:50	
+fetch_focus_list	0	1		2026-12-04 20:13:51	
+regime_model	0	1		2026-12-04 20:13:52	
+pick_portfolio	0	1		2026-12-04 20:13:58	regime后重跑 产物日期=2026-12-04
+gen_portfolio_report	0	1		2026-12-04 20:13:58	regime后重跑
+portfolio_risk	0	1		2026-12-04 20:13:59	regime后重跑
+portfolio_metrics	0	1		2026-12-04 20:13:59	regime后重跑
+long_panel_ic	1	0		2026-12-04 20:14:11	recompute失败:矩阵缺score_size_comb列(同历史结构缺口)
+orphan_scan	0	1		2026-12-04 20:14:11	
+append_klines_latest	0	1		2026-12-04 20:26:15	
+refresh_kline_meta	0	1		2026-12-04 20:26:20	
+verify_qfq_anchor	4	0		2026-12-04 20:26:35	
+archive_fund_universe	0	1		2026-12-04 20:26:36	
+archive_fwd_snapshot	0	1		2026-12-04 20:26:37	
+generate_ai_assessment	0	1		2026-12-04 20:26:49	
+enhance_scores	0	1		2026-12-04 20:26:51	
+sector_momentum_daily	0	1		2026-12-04 20:28:30	
+apply_sector_momentum	0	1		2026-12-04 20:28:31	
+pick_portfolio	0	1		2026-12-04 20:28:35	
+gen_portfolio_report	0	1		2026-12-04 20:28:35	
+portfolio_risk	0	1		2026-12-04 20:28:36	
+track_recommendations	0	1		2026-12-04 20:29:31	
+portfolio_metrics	0	1		2026-12-04 20:29:32	
+panel_audit	0	1		2026-12-04 20:29:32	
+factor_eval	0	1	1398	2026-12-04 20:36:55	显式后台 1398s rc=0
+gen_report_top200	0	1		2026-12-04 20:37:43	报告已生成 index.html已更新
