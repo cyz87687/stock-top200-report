@@ -851,9 +851,24 @@ def build_portfolio(results, n=5):
 
 portfolio_picks = build_portfolio(results)
 
-# 板块均分TOP5
+# 板块均分TOP5（⚠️ 仅作「评分视角」参考，**不再代表「主线板块」**）
+# 2026-12-07 老大裁决：页面「主线板块」原取此均分最高者，连续 7 日恒为「有色资源」，
+#   根因是均分口径回答「哪个板块的股票评分高」（低估值价值因子偏好周期股），
+#   不是「哪个板块是市场主线」。已在下方接入 sector_heat（申万二级动量）作为热度主线。
 sec_avg = stats.get("sector_avg", {})
 sorted_secs = sorted(sec_avg.items(), key=lambda x: -x[1].get("avg", 0))[:5]
+
+# ===== 2026-12-07 老大裁决①：主线板块改接行业动量做真实热度主线 =====
+# 唯一判据在 sector_heat.py；页面只消费不重算。数据缺失时 heat=None → 显式降级，
+#   绝不回退到被否决的均分口径硬凑"主线"。
+try:
+    import sector_heat as _sector_heat
+    # 2026-12-07 修正：stats 无 date 字段（键仅 rating_dist/sector_avg/...），
+    #   新鲜度必须以报告本身的 date_str 校验，否则 stale 判定形同虚设。
+    _heat = _sector_heat.build(date_str=date_str)
+except Exception as _he:
+    print(f"⚠️ 行业热度主线构建失败: {type(_he).__name__}: {_he}")
+    _heat = None
 
 # ===== v2.44 P1-3 行业集中度测算（机构视角：风险敞口透明度）=====
 # 历史问题: 2026-10-09 半导体37+通信设备20+元件18=75/194 占 38.7%,
@@ -1998,7 +2013,16 @@ top3_stocks = sorted([r for r in results if _in_show_set(r)], key=lambda x: -x["
 s_count = stats.get("rating_dist", {}).get("S", 0)
 a_count = stats.get("rating_dist", {}).get("A", 0)
 top_sector = sorted_secs[0] if sorted_secs else ("-", {"avg": 0, "count": 0})
-main_line = f"今日S级{s_count}只、A级{a_count}只，主线板块：{top_sector[0]}(均分{top_sector[1].get('avg',0):.2f})"
+# 2026-12-07 裁决①：主结论中的「主线板块」改用行业动量热度（sector_heat 唯一判据），
+#   不再用评分均分第一名；均分留给下方「板块均分TOP5」并明确标注为评分视角。
+main_line = f"今日S级{s_count}只、A级{a_count}只"
+if _heat:
+    _ld = _heat["leader"]
+    _hstale = "〔动量数据陈旧，未刷新至今日〕" if _heat.get("stale") else ""
+    main_line += (f"，热度主线：{_ld['parent']}(10日动量{_ld['heat']:+.2f}%"
+                  f"、成分{_ld['n_members']}只){_hstale}")
+else:
+    main_line += "，热度主线：数据不可用"
 
 # 大盘赚钱效应 → 入场时机一句话摘要
 # v2.44 P0-1: 此处原引用 market_breadth["position"]("建议仓位 20%-40%"),
@@ -2042,6 +2066,17 @@ mr_score = market_review.get("money_score"); mr_phase = market_review.get("money
 idx_chips = " · ".join(f"{k}{v:+.2f}%" for k, v in mr_idx.items()) if mr_idx else "—"
 amt_disp = (f"{mr_amt/10000:.2f}万亿" if (mr_amt and mr_amt >= 10000) else (f"{mr_amt:.0f}亿" if mr_amt else "数据暂缺"))
 breadth_disp = (f"涨{mr_up}/跌{mr_down} · 涨停{mr_zt}/跌停{mr_dt}" if (mr_up is not None and mr_down is not None) else "—")
+
+# 2026-12-07 裁决①：Hero「热度主线」KPI 副标题（唯一判据 sector_heat，此处只做文案拼装）。
+if _heat:
+    _ld_k = _heat["leader"]
+    _heat_kpi_sub = (f"动量 {_ld_k['heat']:+.2f}% · 60日趋势 "
+                     f"{(_ld_k['trend60'] if _ld_k['trend60'] is not None else 0):+.1f}% · "
+                     f"{_ld_k['n_members']}只/二级{_ld_k['n_subs']}个")
+    if _heat.get("stale"):
+        _heat_kpi_sub += f" · ⚠️陈旧({_heat['date']})"
+else:
+    _heat_kpi_sub = "行业动量数据不可用（不回退均分口径）"
 me_disp = (f"{mr_score}分 {mr_phase}" if mr_score is not None else "—")
 
 # ===== v2.42 A1 首屏 Hero: 决策信息上提(原统计卡+口径说明+仓位横幅合并) =====
@@ -5204,9 +5239,9 @@ html_parts.append(f'''
                 <div class="k-sub">S级前5% / A级前15%（当日截面）</div>
             </div>
             <div class="hero-kpi" style="border-left-color:#3b82f6;">
-                <div class="k-lbl">📈 主线板块</div>
-                <div class="k-val">{top_sector[0] if top_sector else '—'}</div>
-                <div class="k-sub">均分 {top_sector[1].get('avg',0):.2f} · {len([s for s,v in sec_avg.items() if v.get("count",0)>=5])} 个板块≥5只</div>
+                <div class="k-lbl">📈 热度主线（10日动量）</div>
+                <div class="k-val">{(_heat["leader"]["parent"] if _heat else "—")}</div>
+                <div class="k-sub">{_heat_kpi_sub}</div>
             </div>
             <div class="hero-kpi" style="border-left-color:#f59e0b;">
                 <div class="k-lbl">💰 大盘赚钱效应</div>
@@ -6632,23 +6667,25 @@ _review_card_html = f'''
 html_parts.append(_review_card_html)
 _detail_append(_review_card_html)
 
-# ===== 2026-12-01 老大指令：复盘点评新增「反弹离场信号」专项判断 =====
-# 判据唯一实现在 rebound_exit_signal.py；页面只消费 render_html() 输出，不重算。
-# 行情快照由 fetch_exit_snapshot.py 落盘（带时间戳）；快照缺失则整块不渲染（fail-closed，
+# ===== 2026-12-07 老大裁决②：离场信号 → 入场信号 =====
+# 原「反弹离场信号」四类规则在 12-04/12-07 连续触发 D清仓后已无新增信息量，改为入场信号，
+#   回答「现在能不能买、怎么买、什么条件下该停手」。
+# 判据唯一实现在 rebound_entry_signal.py；页面只消费 render_html() 输出，不重算。
+# 行情快照由 fetch_entry_snapshot.py 落盘（带时间戳）；快照缺失则整块不渲染（fail-closed，
 #   ⚠️ 与日更 12/14 步 fail-open 不同——这是交易纪律判断，宁缺勿用旧数据冒充实时）。
 _rebound_card_html = ""
 try:
-    import rebound_exit_signal as _res
+    import rebound_entry_signal as _res
     _res_snap = _res.load_snapshot()
     _res_out = _res.compute(_res_snap)
     if _res_out:
         _rebound_card_html = _res.render_html(_res_out)
-        print(f"✅ 反弹离场信号卡片已渲染（快照 {_res_out.get('asof')}，"
+        print(f"✅ 反弹入场信号卡片已渲染（快照 {_res_out.get('asof')}，"
               f"指数 {len(_res_out.get('indices', []))} / 行业 {len(_res_out.get('sectors', []))}）")
     else:
-        print("⚠️ 反弹离场信号快照缺失 → 不渲染专项卡片（fail-closed）")
+        print("⚠️ 反弹入场信号快照缺失 → 不渲染专项卡片（fail-closed）")
 except Exception as _re:
-    print(f"⚠️ 反弹离场信号卡片渲染失败: {type(_re).__name__}: {_re}")
+    print(f"⚠️ 反弹入场信号卡片渲染失败: {type(_re).__name__}: {_re}")
 if _rebound_card_html:
     html_parts.append(_rebound_card_html)
     _detail_append(_rebound_card_html)
@@ -8122,9 +8159,9 @@ html_parts.append('''
 
     <!-- 今日市场概览 (v2.43: 原「市场总结+组合推荐」，组合部分已上移至「今日候选组合」) -->
     <div class="charts">
-        <!-- 合并卡片：今日市场概览(覆盖数/S+A占比/主线板块/板块均分TOP5) -->
+        <!-- 合并卡片：今日市场概览(覆盖数/S+A占比/热度主线/行业动量排行/板块均分TOP5) -->
         <div class="chart-card" style="padding:16px;grid-column:1 / -1;">
-            <h3 style="font-size:13px;margin-bottom:10px;">📋 今日市场概览 <span style="font-size:11px;color:#64748b;font-weight:400;">（板块均分 TOP5 · 组合标的已上移至「今日候选组合」）</span></h3>
+            <h3 style="font-size:13px;margin-bottom:10px;">📋 今日市场概览 <span style="font-size:11px;color:#64748b;font-weight:400;">（热度主线 = 行业动量 · 板块均分 = 评分视角，两个口径分开列示）</span></h3>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
                 <div style="background:#0f172a;border-radius:6px;padding:8px;text-align:center;">
                     <div style="font-size:11px;color:#94a3b8;">覆盖个股</div>
@@ -8135,11 +8172,57 @@ html_parts.append('''
                     <div style="font-size:15px;font-weight:800;color:#22c55e;">''' + f"{(stats.get('rating_dist',{}).get('S',0)+stats.get('rating_dist',{}).get('A',0))/max(total_stocks,1)*100:.0f}" + '''%</div>
                 </div>
                 <div style="background:#0f172a;border-radius:6px;padding:8px;text-align:center;">
-                    <div style="font-size:11px;color:#94a3b8;">主线板块</div>
-                    <div style="font-size:15px;font-weight:800;color:#3b82f6;">''' + str(len([s for s,v in sec_avg.items() if v.get("count",0)>=5])) + '''个</div>
+                    <div style="font-size:11px;color:#94a3b8;">热度主线（10日动量）</div>
+                    <div style="font-size:15px;font-weight:800;color:#3b82f6;">''' + (html_mod.escape(_heat["leader"]["parent"]) + f"{_heat['leader']['heat']:+.1f}%" if _heat else "—") + '''</div>
                 </div>
             </div>
-            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">板块均分TOP5</div>''')
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">🔥 热度主线 · 申万一级（10日动量按成分股加权）</div>''')
+
+# ===== 2026-12-07 裁决①：热度主线明细（一级排行 + 二级细分）=====
+if _heat:
+    _h_rows = []
+    for _h in _heat["level1"]:
+        _hc = "#f87171" if _h["heat"] >= 0 else "#4ade80"  # A股红涨绿跌
+        _t60 = f'{_h["trend60"]:+.1f}%' if _h["trend60"] is not None else "—"
+        _h_rows.append(
+            f'<tr style="border-bottom:1px solid #1e293b;">'
+            f'<td style="padding:4px 8px;color:#64748b;text-align:center;">{_h["rank"]}</td>'
+            f'<td style="padding:4px 8px;color:#e2e8f0;text-align:left;">{html_mod.escape(_h["parent"])}'
+            f'<span style="font-size:9px;color:#64748b;"> · {html_mod.escape(str(_h["top_sub"]))}</span></td>'
+            f'<td style="padding:4px 8px;text-align:right;color:{_hc};">{_h["heat"]:+.2f}%</td>'
+            f'<td style="padding:4px 8px;text-align:right;color:#94a3b8;">{_t60}</td>'
+            f'<td style="padding:4px 8px;text-align:right;color:#64748b;">{_h["n_members"]}只</td></tr>')
+    _h_sub = "、".join(f'{html_mod.escape(str(s["sector"]))}{s["mom10"]:+.1f}%'
+                       for s in _heat["top_sub"][:5])
+    html_parts.append(
+        '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px;">'
+        '<thead><tr style="color:#64748b;font-size:10px;border-bottom:1px solid #334155;">'
+        '<th style="padding:3px 8px;">#</th><th style="text-align:left;padding:3px 8px;">一级行业 / 最强二级</th>'
+        '<th style="text-align:right;padding:3px 8px;">10日动量</th>'
+        '<th style="text-align:right;padding:3px 8px;">60日趋势</th>'
+        '<th style="text-align:right;padding:3px 8px;">成分</th></tr></thead><tbody>'
+        + "".join(_h_rows) + '</tbody></table>')
+    html_parts.append(
+        f'<div style="font-size:10px;color:#94a3b8;margin-bottom:8px;line-height:1.6;">'
+        f'二级细分领跑：{_h_sub}</div>')
+    if _heat.get("stale"):
+        html_parts.append(
+            f'<div style="margin-bottom:8px;padding:6px 10px;background:rgba(245,158,11,0.10);'
+            f'border-left:3px solid #f59e0b;border-radius:5px;font-size:10px;color:#fbbf24;">'
+            f'⚠️ 行业动量快照日期 {_heat["date"]} ≠ 报告日期 {html_mod.escape(str(_heat["asof_expected"]))}，'
+            f'本块未刷新至今日，不可当作当日热度。</div>')
+    html_parts.append(
+        '<div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.6;">'
+        f'口径：{_heat["source_note"]}。热度=赚钱效应（近10日涨幅），<b>与右侧评分均分是两个不同问题</b>——'
+        '热度答「市场资金在买什么」，均分答「本模型认为哪些板块的股票更优」，两者可以背离。</div>')
+else:
+    html_parts.append(
+        '<div style="margin-bottom:8px;padding:6px 10px;background:rgba(239,68,68,0.10);'
+        'border-left:3px solid #ef4444;border-radius:5px;font-size:10px;color:#f87171;">'
+        '行业动量数据不可用 → 热度主线不展示。<b>不回退到评分均分口径</b>（该口径曾被误标为主线）。</div>')
+
+html_parts.append('''
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">板块均分TOP5（⚠️ 评分视角，非市场热度主线）</div>''')
 
 # v2.44 P1-3 行业集中度提示(插入板块均分TOP5 之前)
 if _conc_top_pct:
