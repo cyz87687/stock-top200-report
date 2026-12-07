@@ -33,8 +33,15 @@ class TestExitSignalCloseState(unittest.TestCase):
             self.assertIn("盘中数据未收盘", html)
         else:
             self.assertNotIn("盘中数据未收盘，收盘后复核", html)
-            self.assertIn("收盘快照已复核", html)
             self.assertIn("收盘快照。", html)
+            # 「收盘快照已复核」只在 A观察 的建议里出现（action_for 单一实现）；
+            # 当日若无 A观察 指数（如 12-07 全线降仓/清仓），该文案本就不应出现。
+            a_levels = [x for x in self.res["indices"] if x["level"] == "A观察"]
+            if a_levels:
+                self.assertIn("收盘快照已复核", html)
+            for x in self.res["indices"]:
+                self.assertIn(
+                    m.action_for(x["level"], x["name"], self.res["intraday"]), html)
 
     def test_sector_quote_is_dated_and_sw_caliber(self):
         if not self.snap or self.snap.get("sectors_stale"):
@@ -73,7 +80,13 @@ class TestExitSignalCloseState(unittest.TestCase):
             self.assertFalse(s["proxy"])  # 新快照为申万一级，非东财代理
         for x in self.res["indices"]:
             self.assertIn(x["level"], ("A观察", "B降仓", "C减仓", "D清仓"))
-            self.assertEqual(x["level"] == "B降仓", x["r4"]["hit"])
+            # 档位优先级：D/C 由 R1/R2 硬条件决定，r4 可同时成立（12-07 实证
+            # 创业板 D清仓 且 r4=2/2）。仅 A观察 时 r4 必须未触发；B降仓
+            # （无 R1/R2）才必然由 r4 触发。禁止把「B降仓==r4.hit」当成恒等式。
+            if x["level"] == "A观察":
+                self.assertFalse(x["r4"]["hit"])
+            elif x["level"] == "B降仓":
+                self.assertTrue(x["r4"]["hit"])
 
 
 if __name__ == "__main__":
