@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""抓取「反弹离场信号」行情快照 → data/rebound_exit_snapshot.json。
+"""抓取「反弹入场信号」行情快照 → data/rebound_entry_snapshot.json。
 
-指数：腾讯 qt.gtimg.cn（实时）+ web.ifzq.gtimg.cn kline/kline（日线，截至昨收）。
+2026-12-07 老大裁决：原「反弹离场信号」连续触发后已无新增信息量，改为「反弹入场信号」。
+本脚本由 fetch_exit_snapshot.py 改造而来（判据侧同步改造为 rebound_entry_signal.py）。
+
+指数：腾讯 qt.gtimg.cn（实时）+ web.ifzq.gtimg.cn kline/kline（日线 150 根）。
+  · 日线拉长到 150 根：入场判据需 MA60/MA120（反转组 96%/87% vs 失败组 59%/47%）。
 行业：腾讯 qt.gtimg.cn 申万一级 pt 板块（实时，与用户给定的 6836/1829/3791 同口径）。
-  · 2026-12-01 17:00 实测东财 push2 / push2his 全线 curl rc=52（空回复），
-    原东财板块代理无法刷新 → 改用可达的腾讯申万一级，避免陈旧值冒充收盘。
-  · pt 板块 kline 接口只返回当日一根，反弹高点取「前一交易日收盘」
-    （12-01 的前收=11-30，正是报告识别的反弹高点日），并在快照写明口径。
-所有数字来自真实接口、带时间戳；判据在 rebound_exit_signal.compute() 单一实现。
+所有数字来自真实接口、带时间戳；判据在 rebound_entry_signal.compute() 单一实现。
 盘中运行仅用于实时点评，不写 K 线。
 """
 import json
@@ -35,7 +35,7 @@ _NOW = datetime.now()
 _INTRADAY = is_intraday(_NOW)
 _CUTOFF = (_NOW - timedelta(days=1)).strftime("%Y-%m-%d") if _INTRADAY else _NOW.strftime("%Y-%m-%d")
 _CUTOFF_COMPACT = _CUTOFF.replace("-", "")
-OUT = os.path.join(BASE, "data", "rebound_exit_snapshot.json")
+OUT = os.path.join(BASE, "data", "rebound_entry_snapshot.json")
 
 IDX = {
     "sh000001": {"name": "上证指数", "H": 3990.30, "L": 3476.88, "Ldate": "2026-11-26"},
@@ -126,8 +126,11 @@ def fetch_idx_rt():
     return out
 
 
-def fetch_idx_daily(code):
-    s = curl(f"https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param={code},day,,,45")
+def fetch_idx_daily(code, n=150):
+    """日线。n≥150 才能算 MA120 —— 2026-12-07 入场信号改造：
+    反转组 vs 失败组的区分特征是「见顶日是否站上 MA60/MA120」（96% vs 59% / 87% vs 47%），
+    原 45 根不足以支撑 MA120，故拉长到 150 根。"""
+    s = curl(f"https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param={code},day,,,{n}")
     try:
         return json.loads(s)["data"][code]["day"]
     except Exception:
@@ -163,8 +166,9 @@ def main():
         "asof": _NOW.strftime("%Y-%m-%d %H:%M:%S"),
         "intraday": _INTRADAY,
         "kline_cutoff": _CUTOFF,
-        "source": "腾讯 qt.gtimg.cn（指数/申万一级行业）+ web.ifzq.gtimg.cn（指数日线）",
+        "source": "腾讯 qt.gtimg.cn（指数/申万一级行业）+ web.ifzq.gtimg.cn（指数日线 150 根）",
         "sector_source": "腾讯 qt.gtimg.cn 申万一级 pt 板块（与压力位同口径）",
+        "signal_type": "rebound_entry",
         "sw_point_unverifiable": False,
         "indices": {}, "sectors": {},
     }
@@ -199,7 +203,7 @@ def main():
         day_chg = None
         if hi > 0:
             day_chg = (float(daily[hi][2]) - float(daily[hi - 1][2])) / float(daily[hi - 1][2])
-        # MA5/20：收盘后日线已含当日 → 直接用日线；盘中日线止于昨收 → 追加实时价。
+        # MA5/20/60/120：收盘后日线已含当日 → 直接用日线；盘中日线止于昨收 → 追加实时价。
         # 严禁无条件追加，否则收盘后当日被算两次（MEMORY：盘中污染/重复计入铁律）。
         _daily_has_today = bool(daily) and daily[-1][0] == _CUTOFF and not _INTRADAY
         closes = [float(r[2]) for r in daily]
@@ -207,12 +211,30 @@ def main():
             closes.append(d["price"])
         ma5 = sum(closes[-5:]) / 5
         ma20 = sum(closes[-20:]) / 20
+        # 2026-12-07 入场信号改造：MA60/MA120 是「反弹 vs 反转」的决定性特征
+        #   （反转组站上 MA60 占 96%，失败组仅 59%），日线已拉长到 150 根以支撑 MA120。
+        ma60 = sum(closes[-60:]) / 60 if len(closes) >= 60 else None
+        ma120 = sum(closes[-120:]) / 120 if len(closes) >= 120 else None
         px_vs_ma5 = (d["price"] - ma5) / ma5
+        # 当日量比（E4b 价升量缩判据）：最新一根量 / 前 5 日均量
+        vr_now = None
+        try:
+            _v_last = float(daily[-1][5]) if _daily_has_today else float(d["amount_yi"])
+            if _daily_has_today:
+                _prev5 = [float(r[5]) for r in daily[-6:-1]]
+                if _prev5:
+                    _m = sum(_prev5) / len(_prev5)
+                    vr_now = _v_last / _m if _m else None
+        except Exception:
+            vr_now = None
         d.update({
             "reb_high_close": hreb, "reb_high_date": hc[0],
             "vol_ratio_at_high": round(vr, 3) if vr else None,
             "day_chg_at_high": round(day_chg, 4) if day_chg is not None else None,
             "ma5": round(ma5, 2), "ma20": round(ma20, 2),
+            "ma60": round(ma60, 2) if ma60 else None,
+            "ma120": round(ma120, 2) if ma120 else None,
+            "vol_ratio": round(vr_now, 3) if vr_now else None,
             "px_vs_ma5_pct": round(px_vs_ma5 * 100, 2),
             "below_ma5": px_vs_ma5 < 0,
             "reb_days": len(post) + (0 if _daily_has_today else 1),
