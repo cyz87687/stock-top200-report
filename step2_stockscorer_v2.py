@@ -64,8 +64,9 @@ _W_PRIOR_10D = {
     "score_quality": 0.150000,
     "score_rsi_rev": 0.050000,
     "score_sector": 0.000000,
-    "score_size": 0.000000,
-    "score_size_comb": 0.200000,
+    "score_size": 0.100000,
+    "score_size_comb": 0.000000,
+    "score_dominant": 0.100000,
     "score_size_ind": 0.000000,
     "score_tech_neg": 0.000000,
     "score_theme_intrinsic": 0.000000,
@@ -4629,7 +4630,10 @@ def main():
                     if isinstance(r.get("score_size_growth"), (int, float))}
         _dom_rank = {r["code"][-6:]: r["score_dominant"] for r in _esi_rows
                      if isinstance(r.get("score_dominant"), (int, float))}
-        # v5.0：市值双维合并维 + 缺维原因（唯一实现来源 = ep_size_ind.score_rows）
+        # v5.5 L2b：纯小市值维（全市场行业中性 + PIT），唯一实现 = ep_size_ind.market_size_factor
+        _size_rank = {r["code"][-6:]: r["score_size"] for r in _esi_rows
+                      if isinstance(r.get("score_size"), (int, float))}
+        # v5.0：市值双维合并维（v5.5 起仅留痕，不进合成分）+ 缺维原因
         _sg_comb_rank = {r["code"][-6:]: r["score_size_comb"] for r in _esi_rows
                          if isinstance(r.get("score_size_comb"), (int, float))}
         _esi_size_src = {r["code"][-6:]: r.get("size_comb_src") for r in _esi_rows
@@ -5336,10 +5340,11 @@ def main():
         #     实证：score_theme h20 IC=-0.1207 / NW t=-3.59（n=58，过 3.08 门槛），
         #     原始方向五分位严格递减 Q1 −5.82% → Q5 −9.84%（Q5−Q1 = −4.02pct）。
         #     ⚠️ 反号后 Q5−Q1 仅 +2.98pct 且非严格单调（Q3/Q4 交叉）→ 反号≠强度镜像。
-        #   s_size = 池内流通市值分位（越小越高分）—— SIZE 退出筛选、改为评分加分。
-        #     必须用当日池内分位而非固定阈值：分层抽样后池内市值分布逐日变化。
+        #   s_size = **v5.5 L2b 纯小市值维**（全市场行业中性残差 + PIT 翻转，0-10），
+        #     唯一实现 ep_size_ind.market_size_factor；无申万一级标签 → None（缺维剔分母）。
+        #     ⚠️ 不再是旧 `_mv_rank` 的池内市值分位（旧字段保留供展示对照，不进 total）。
         s_theme_neg = max(0.0, min(10.0, 10.0 - float(ths)))
-        s_size = _mv_rank.get(code)
+        s_size = _size_rank.get(_c6)   # ⚠️ _size_rank 键为 6 位代码（与 _dom_rank 同）
         # v4.4：质量/成长两维（fund 拆分）+ 技术面反号。
         #   s_tech_neg = 10 − score_tech：score_tech 与反转块相关 −0.69~−0.72，
         #   正权混合=内部对冲（round20 实测 h20 从 +0.173 掉到 +0.133 且不过关）。
@@ -5526,25 +5531,30 @@ def main():
         #   ⚠️ 口径变更后 total 与本模块上线前不可比（同 v4.4 标度 / v4.7 量程变更）。
         # 把「缺维」也放进 _parts（value=None），由 scale_calc 统一填中性分并上报。
         #   ⚠️ 只列权重>0 的 8 个生效维；权重 0 的维不参与也不上报（它们本就不计分）。
+        # ══ v5.5-l2b（2026-12-08 老大裁决）：8 个生效维 ══
+        #   size 维拆为 score_size(纯小市值,全市场行业中性+PIT, .10) 与
+        #   score_dominant(真实同业组+Bühlmann 收缩 C 口径, .10)；
+        #   score_size_comb / score_size_growth 权重归零 → 仅留痕，不进合成分。
+        #   ⚠️ 两维都不装 anchor_gate：成长存量门槛只对「小市值×成长」交互项有语义。
         _parts_all = [
             ("score_fund", fs, W_FUND),
             ("score_quality", s_quality, W_QUALITY),
-            ("score_tech_neg", s_tech_neg, W_TECH_NEG),
             ("score_bias60", s_bias60, W_BIAS60),
             ("score_rsi_rev", s_rsi_rev, W_RSI_REV),
-            ("score_lowvol20", s_lowvol20, W_LOWVOL20),
             ("score_ep", s_ep, W_EP),
-            ("score_size_comb", s_size_comb, W_SIZE_COMB),
-            ("score_size_growth", s_size_growth, W_SIZE_GROWTH),
+            ("score_size", _size_rank.get(_c6), W_SIZE),
             ("score_dominant", s_dominant, W_DOMINANT),
+            ("score_growth", s_growth, W_GROWTH),
         ]
         _neutral_filled = []
         # v5.0（2026-11-23）：缺维分层 —— 结构性不适用剔分母、真缺数据按 0。
         #   missing_reason 由 ep_size_ind.score_rows 给出（唯一实现来源）。
         _mr = _missing_reason_map.get(_c6) or {}
         _mr_all = dict(_mr)
-        if s_size_comb is None:
-            _mr_all.setdefault("score_size_comb", "data")
+        if _c6 not in _size_rank:
+            _mr_all.setdefault("score_size", "data")          # 无申万一级标签/无市值
+        if s_dominant is None:
+            _mr_all.setdefault("score_dominant", "data")      # 同业组无有效 PIT 财务
         total, _missing = scale_calc.composite_total(
             _parts_all, DIM_MAX,
             weights={k: v for k, v in FW.items() if v > 0},
@@ -5610,7 +5620,7 @@ def main():
             "score_attention": round(s_attn, 2),
             # v4.1 新增两维（供 factor_eval 逐日评估与页面结构摘要消费）
             "score_theme_neg": round(s_theme_neg, 2),
-            "score_size": (round(s_size, 2) if s_size is not None else None),
+            "score_size": (round(_size_rank[_c6], 2) if _c6 in _size_rank else None),
             # v4.4 fund 拆分 + 技术面反号（round21/22 实证；权重见 factor_weights.json）
             "score_quality": (round(s_quality, 2) if s_quality is not None else None),
             "score_growth": (round(s_growth, 2) if s_growth is not None else None),
@@ -5619,8 +5629,8 @@ def main():
             #   None = K线不足 21 根 → 该维缺失，复合分自动从分母剔除（禁 or 0）
             "score_lowvol20": (round(s_lowvol20, 2) if s_lowvol20 is not None else None),
             "lowvol20_raw": (round(_lv_raw.get(code), 6) if _lv_raw.get(code) is not None else None),
-            # v4.9：EP 估值维 + 行业内中性化市值维（权重见 factor_weights.json）
-            #   ⚠️ score_size 权重已归零但字段保留（供页面/审计对照「全市场口径 vs 行业内口径」）
+            # v5.5 L2b：score_size = 全市场行业中性纯小市值维（生效权重 0.10），
+            #   唯一实现 ep_size_ind.market_size_factor；无申万一级标签 → None。
             "score_ep": (round(s_ep, 2) if s_ep is not None else None),
             "ep_capped": _cap5,   # round105 P1-5：增速恶化 ep 封顶留痕（True=9.85→6 类）
             # 2026-11-29 P1-b：拆分命中原因 + QoQ 连续两季确认留痕
@@ -5628,13 +5638,13 @@ def main():
             "ep_gate_reason": _ep_reason5,
             "ep_gate_note": _ep_note5,
             "qoq_prev": (round(_qprev5, 4) if isinstance(_qprev5, (int, float)) else None),
-            # v5.0（2026-11-23）：市值双维**合并取高** score_size_comb（唯一实现
-            #   ep_size_ind.score_rows）。旧两维字段保留供展示/审计，但权重已归零。
+            # v5.0 合并维（v5.5 起权重归零，仅留痕供审计对照）：
+            #   score_size_comb = max(旧 size_growth, 旧 dominant)，不再参与 total。
             "score_size_comb": (round(s_size_comb, 2) if s_size_comb is not None else None),
             "size_comb_src": _esi_size_src.get(_c6),
             "missing_reason": _mr_all,
-            # v4.13-size2d：市值双维度（互斥；龙头进 dominant，其余进 size_growth）。
-            #   score_size 保留字段（全市场口径，供对照，见本 dict 上方）；score_size_ind 已退役，不再写盘。
+            # v5.5 L2b：两个独立生效维 —— score_size（纯小市值）+ score_dominant（C口径龙头）。
+            #   score_size_growth 权重归零，仅留痕；score_size_ind 已退役不再写盘。
             "score_size_growth": (round(s_size_growth, 2) if s_size_growth is not None else None),
             "score_dominant": (round(s_dominant, 2) if s_dominant is not None else None),
             # 2026-11-25 裁决：市值一致性只标记不打折；dom_syn_raw=未打折的原始份额分

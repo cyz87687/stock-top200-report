@@ -268,8 +268,9 @@ def _load_dim_weights():
     "score_quality": 0.150000,
     "score_rsi_rev": 0.050000,
     "score_sector": 0.000000,
-    "score_size": 0.000000,
-    "score_size_comb": 0.200000,
+    "score_size": 0.100000,
+    "score_size_comb": 0.000000,
+    "score_dominant": 0.100000,
     "score_size_ind": 0.000000,
     "score_tech_neg": 0.000000,
     "score_theme_intrinsic": 0.000000,
@@ -380,10 +381,11 @@ _DIM_DEFS = [
     #     合成 rank 前 30% 即行业龙头，做市值一致性校验后取分。
     #   ⚠️ 原文 mc_pct>0.3 门槛在真实分布下仅覆盖 4.1%（77只）形同虚设，已按老大裁决
     #     改用「业务份额前30%」分区；两维 Spearman≈0.33，真正互补、天然互斥。
-    # ── v5.0（2026-11-23）：两维**合并取高**为 score_size_comb（0.20）──
-    #   审计发现 P0-3 后非龙头同时拿两维（.20+.10=.30），同一市值事实算两次分。
-    #   合并维 = max(size_growth, dominant)，唯一实现见 ep_size_ind.score_rows。
-    #   旧两维权重已归零 → 仍列在下方（权重 0 → 页面不展示为生效维），字段保留供对照。
+    # ── v5.5 L2b（2026-12-08 老大裁决）：市值大类拆为两个独立生效维 ──
+    #   score_size（.10）= 全市场行业中性纯小市值（log_mv→winsor→申万一级残差→PIT翻转，不装 anchor_gate）；
+    #   score_dominant（.10）= 真实申万二级同业组 + Bühlmann 信度收缩 C 口径（小组免费满分已消除）。
+    #   v5.0 的合并维 score_size_comb 权重归零 → 仅留痕；score_size_growth 亦归零 → 仅留痕。
+    #   两维唯一实现 ep_size_ind.market_size_factor / peer_syn_scores。
     ("市值(合并取高)", "score_size_comb", _DIM_W["score_size_comb"], False),
     ("小盘成长溢价", "score_size_growth", _DIM_W.get("score_size_growth", 0.0), False),
     ("行业龙头壁垒", "score_dominant", _DIM_W.get("score_dominant", 0.0), False),
@@ -4556,8 +4558,9 @@ try:
     "score_quality": 0.150000,
     "score_rsi_rev": 0.050000,
     "score_sector": 0.000000,
-    "score_size": 0.000000,
-    "score_size_comb": 0.200000,
+    "score_size": 0.100000,
+    "score_size_comb": 0.000000,
+    "score_dominant": 0.100000,
     "score_size_ind": 0.000000,
     "score_tech_neg": 0.000000,
     "score_theme_intrinsic": 0.000000,
@@ -6628,10 +6631,11 @@ _review_card_html = f'''
              置顶首页是「披露不可迁」铁律的要求：禁称经验证 alpha / 先验权重 / 缺口横幅必须留主页。 -->
         <div style="margin:8px 0 2px;padding:9px 12px;background:#1a1408;border-left:3px solid #d97706;border-radius:6px;font-size:11.5px;color:#fcd34d;line-height:1.75;">
             <b>⚠️ 评分口径 {html_mod.escape(str(_SCORER_VER).split(' (')[0])} —— 本页分数与旧版本不可比</b><br>
+            <b>v5.5（2026-12-08，L2b）</b>：<b>真实权重变更</b> —— 市值大类由合并取高拆为两个独立生效维：score_size 10%（全市场行业中性纯小市值，不装成长门槛）+ score_dominant 10%（真实申万二级同业组 + 样本信度收缩 C 口径），旧 score_size_comb 归零仅留痕；生效维 7→8、Σ=1.00。<b>total 跨 v5.4/v5.5 禁比。</b><br>
             <b>v5.4（2026-11-30）</b>：四项边界修复（<b>均只改复核披露/口径，不改 total 计算内核</b>）——① 极端增速新增<b>相对判据</b>（单点增速/CAGR≥3 倍且单点落 50%~1000%）修补中度失真空档；② 轻微负增长（g_q∈[-1%,0)）估值维<b>不重复降权</b>（成长维已分档封顶）；③ 质量红旗改<b>全池分位</b>（后 25%，避开 0 分堆积）+ 极端标记并入「需复核」；④ scored 落盘 g_q 原始字段。<b>权重向量逐字节未变（Σ=1.0，7 生效维），total 跨版本禁比。</b><br>
             <b>v5.2</b>：① 单季扣非同比为负（g_q&lt;0）→ 成长分最终硬上限 4.0；② 增速恶化票估值维由硬钉 6.0 改<b>软降权</b> ep=max(6.0, ep_raw−2.0)（本季亏损仍硬封顶）；③ 组合申万二级行业上限 3→2。<b>权重向量未变（Σ=1.0，7 生效维），但总分口径变了 → total 跨 v5.1/v5.2 禁比。</b><br>
             <b>v5.1（2026-11-25）</b>：ES 维源退役归零，5pp 回收给 EP（0.15→0.20）。<b>v5.0（2026-11-23）</b>：市值双维合并取高、成长接入营收增速、缺维分层（结构性剔分母/真缺按 0）、G1 弱锚中间档。<br>
-            <b>权重为不验配置（非 IC 背书），准入闸门 G5 未过、长面板因缺 score_size_comb 重建失败、IC 与头部超额方向相反 → 禁称「经验证的 alpha」、禁按 IC 排权重。</b>本页口径变更沿革见 <a href="analysis_2026-11-27.html#sec-model-history" style="color:#38bdf8;">独立分析页</a>。
+            <b>权重为不验配置（非 IC 背书），准入闸门 G5 未过、长面板尚未覆盖全部生效维、IC 与头部超额方向相反 → 禁称「经验证的 alpha」、禁按 IC 排权重。</b>本页口径变更沿革见 <a href="analysis_2026-11-27.html#sec-model-history" style="color:#38bdf8;">独立分析页</a>。
         </div>
         <!-- L0 基准行：全部来自 step2 market_review（有源），日期守卫生效 -->
         <div class="review-metrics" style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 4px;font-size:12px;color:#cbd5e1;">
@@ -11002,31 +11006,53 @@ if _ic_stale:
         f'⛔ <b>Rank IC 视图已陈旧 {_ic_stale_days} 天</b>（factor_ic.json 未随日链更新）'
         f' → 因子有效性区块已降级占位、旧数字不展示；此为数据降级，非因子结论变更。</div>')
 
-# ⑤b 权重版本变更公告（v5.1，2026-11-25）—— 跨权重版本 total 禁比（披露不可迁：留主页）
+# ⑤b 权重版本变更公告（v5.1 起；v5.5 L2b 专属）—— 跨权重版本 total 禁比（披露不可迁：留主页）
 _weight_ver_banner = ""
 try:
     _wv = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                       "factor_weights.json"), encoding="utf-8")) or {}
     _wv_ver = str(_wv.get("version") or "")
-    _wv_ep = float((_wv.get("weights") or {}).get("score_ep") or 0.0)
-    _wv_es = float((_wv.get("weights") or {}).get("score_es") or 0.0)
-    if _wv_ver.startswith("v5.1"):
-        # 准入裁决现读 weight_gate_result.json（禁写死 verdict —— 会随样本变）
-        _gate_txt = ""
-        try:
-            _gp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "weight_gate_result.json")
-            _gj = json.load(open(_gp, encoding="utf-8")) or {}
-            _g_v = str(_gj.get("verdict") or "?")
-            _g_gates = _gj.get("gates") or {}
-            _g_fail = [k for k, v in _g_gates.items() if not v]
-            _gate_txt = (f'准入裁决（weight_admission_gate 五门）现算结果 <b>{_g_v}</b>'
-                         + (f'（未过：{"、".join(_g_fail)}）' if _g_fail else '')
-                         + ' → <b>本次 ep 加权属产品裁决，非 IC 背书</b>；'
-                           'G5 样本外从未闭合，禁称「经验证的 alpha」。')
-        except Exception as _gve:
-            _gate_txt = ("准入裁决结果文件不可读 → 未能现读门禁状态；"
-                         "本次 ep 加权仍属产品裁决，非 IC 背书。")
+    _wv_w = _wv.get("weights") or {}
+    _wv_ep = float(_wv_w.get("score_ep") or 0.0)
+    _wv_es = float(_wv_w.get("score_es") or 0.0)
+    _wv_sz = float(_wv_w.get("score_size") or 0.0)
+    _wv_dom = float(_wv_w.get("score_dominant") or 0.0)
+    _wv_comb = float(_wv_w.get("score_size_comb") or 0.0)
+    # 准入裁决现读 weight_gate_result.json（禁写死 verdict —— 会随样本变）
+    _gate_txt = ""
+    try:
+        _gp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "weight_gate_result.json")
+        _gj = json.load(open(_gp, encoding="utf-8")) or {}
+        _g_v = str(_gj.get("verdict") or "?")
+        _g_gates = _gj.get("gates") or {}
+        _g_fail = [k for k, v in _g_gates.items() if not v]
+        _gate_txt = (f'准入裁决（weight_admission_gate 五门）现算结果 <b>{_g_v}</b>'
+                     + (f'（未过：{"、".join(_g_fail)}）' if _g_fail else '')
+                     + ' → <b>本轮权重属产品裁决，非 IC 背书</b>；'
+                       'G5 样本外从未闭合，禁称「经验证的 alpha」。')
+    except Exception:
+        _gate_txt = ("准入裁决结果文件不可读 → 未能现读门禁状态；"
+                     "本轮权重仍属产品裁决，非 IC 背书。")
+    if _wv_ver.startswith("v5.5"):
+        # 缺失占比现算（禁写死会变的数字）
+        _n_sz_miss = sum(1 for r in results if r.get("score_size") is None)
+        _sz_miss_pct = (100.0 * _n_sz_miss / max(1, len(results)))
+        _weight_ver_banner = (
+            '<div style="margin:14px 0;padding:10px 14px;background:rgba(168,85,247,0.08);'
+            'border-left:3px solid #a855f7;border-radius:6px;font-size:11px;color:#d8b4fe;">'
+            f'🔄 <b>权重版本变更公告（{_wv_ver}）</b>：市值大类由合并取高拆为'
+            f'<b>两个独立生效维</b> —— <b>score_size {_wv_sz:.0%}</b>'
+            '（全市场行业中性纯小市值：log流通市值→全截面1%/99%截断→申万一级哑变量残差→经验PIT翻转，'
+            '<b>不装成长存量门槛</b>）+ <b>score_dominant {_wv_dom:.0%}</b>'
+            '（真实申万二级同业组 ∩ EM PIT + Bühlmann 信度收缩 w=n/(n+10) 的 C 口径，'
+            '小组免费满分已结构性消除）；旧 <b>score_size_comb</b> 权重归零仅留痕。'
+            f'生效维 7→8、Σ=1.00。本池 score_size 缺失 {_n_sz_miss}/{len(results)}'
+            f'（{_sz_miss_pct:.1f}%，无申万一级标签→不落分）。'
+            f'<b style="color:#fca5a5;">total 跨 v5.4/v5.5 禁比</b> —— '
+            f'两维为产品裁决，非 IC 背书；新增维尚未进历史面板，不可与历史 total / IC 直接比较。'
+            f'{_gate_txt}</div>')
+    elif _wv_ver.startswith("v5."):
         _weight_ver_banner = (
             '<div style="margin:14px 0;padding:10px 14px;background:rgba(168,85,247,0.08);'
             'border-left:3px solid #a855f7;border-radius:6px;font-size:11px;color:#d8b4fe;">'

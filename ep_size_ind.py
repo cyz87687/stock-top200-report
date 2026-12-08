@@ -48,6 +48,8 @@ import os
 import time
 from collections import defaultdict
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 EM_CACHE = os.path.join(HERE, "data", "fin_cache_em")
 # v4.11：EP/SIZE_IND 专用 pkl（与 fund_split.EM_PKL 分开建——两者加载的指标集不同：
@@ -523,6 +525,191 @@ def group_rank10(groups):
     return out
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# v5.5-l2b（2026-12-08 老大裁决「采用 L2b」）：两个新维的**唯一实现**
+# ──────────────────────────────────────────────────────────────────────────
+# ① score_size       = 纯小市值因子（全市场样本，行业中性化 + PIT 翻转）
+#    链路：log(circ_mv) → 全截面 1%/99% winsorize → 申万一级哑变量回归残差
+#          → 经验 CDF 的 PIT → 1−pit → 0~10
+#    ⚠️ 行业哑变量 OLS 残差 ≡ 行业内去均值（`ols_residual_by_group` 精确解），
+#       不做「行业内 rank 再中性」的二次调整。
+#    ⚠️ 用**全市场** `top500_all_a.json:all_universe` 估行业中枢；无申万一级标签 → NaN（不落分）。
+#    ⚠️ 不装 `anchor_gate`：成长存量门槛对纯市值因子无语义（L2b 裁决）。
+#
+# ② score_dominant   = C 口径（真实同业组 + 样本信度收缩）
+#    同业组 = `sw_map.l2_members`（申万二级成分表，真实分类数据，**非主题映射**）∩ EM 有 PIT 数据；
+#    份额分母 = 同业组正数求和；syn = DOM_REV_W·rev_rank + DOM_PROFIT_W·prof_rank；
+#    收缩 w = n/(n+DOM_CRED_K)（Bühlmann），score = w·syn + (1−w)·DOM_NEUTRAL；
+#    LIQ 惩罚与 leader 阈值维持原判据，市值一致性只标记不打折（11-25 裁决不变）。
+#    ⚠️ 小组免费满分（池内 3 只第一 = 10 分）被结构性消除，无需行业映射白名单。
+#
+# 两个函数的输出必须与 `reports/_size_factor_sim.json` / `reports/_size_l2c_sim.json`
+# 的离线测算逐股一致（校验脚本 `verify_l2b_implementation.py`）。
+# ══════════════════════════════════════════════════════════════════════════
+SIZE_WINSOR_LO, SIZE_WINSOR_HI = 0.01, 0.99
+MARKET_UNIVERSE_FILE = "top500_all_a.json"
+DOM_CRED_K = 10.0          # 信度半衰样本数：n=K 时 w=0.5
+DOM_MIN_PEER_DATA = 1      # 同业组内至少 1 只有 PIT 财务数据才参与（rank 需 ≥2 才分档）
+
+
+def _rankdata_avg(xs):
+    """平均秩（并列取平均），返回 1..n；与离线测算 sim_size_factor.rankdata_avg 同口径。"""
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    ranks = [0.0] * len(xs)
+    i = 0
+    while i < len(xs):
+        j = i
+        while j + 1 < len(xs) and xs[order[j + 1]] == xs[order[i]]:
+            j += 1
+        r = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = r
+        i = j + 1
+    return ranks
+
+
+def load_market_universe(as_of, path=None):
+    """全市场截面 → [(c6, l1, circ_mv)] + meta；日期不一致时返回空表并留痕。
+
+    ⚠️ 不用 `or 0`、不臆造市值：日期不符 → 不落分（维缺失），由下游按 structural/data 处理。
+    """
+    p = path or os.path.join(HERE, MARKET_UNIVERSE_FILE)
+    try:
+        d = json.load(open(p, encoding="utf-8"))
+    except Exception as e:
+        return [], {"error": f"universe 读取失败: {e}", "n": 0, "date": None}
+    ud = (d.get("date") or "")[:10]
+    if as_of and ud and ud != as_of:
+        return [], {"error": f"universe 日期 {ud} ≠ 截面日期 {as_of}", "n": 0, "date": ud}
+    sw = None
+    try:
+        sw = json.load(open(os.path.join(HERE, "sector", "sw_map.json"), encoding="utf-8"))
+    except Exception:
+        pass
+    l1map = (sw or {}).get("l1") or {}
+    out = []
+    n_no_ind = 0
+    for s in (d.get("all_universe") or []):
+        c = (s.get("code") or "").strip().lower()
+        c6 = c[2:] if len(c) > 6 and c[:2] in ("sh", "sz", "bj") else c
+        ind = l1map.get(c6)
+        if not ind:
+            n_no_ind += 1
+            continue
+        mv = s.get("circ_mv")
+        if isinstance(mv, (int, float)) and not isinstance(mv, bool) and mv > 0:
+            out.append((c6, ind, float(mv)))
+    return out, {"n": len(out), "date": ud, "n_no_industry": n_no_ind,
+                 "source": os.path.basename(p)}
+
+
+def market_size_factor(as_of, universe=None, universe_meta=None, sw_map=None):
+    """纯小市值维唯一实现 → ({c6: 0-10}, meta)。
+
+    `universe` 为 `load_market_universe()` 的返回；不传则现读。
+    数学性质：行业哑变量 OLS 残差 = 行业内去均值，故直接用 group-demean，
+    等价于显式 lstsq（正交条件残差组内均值 ≈ 0），且无大规模设计矩阵开销。
+    """
+    if universe is None:
+        universe, universe_meta = load_market_universe(as_of)
+    meta = dict(universe_meta or {})
+    if not universe:
+        return {}, {"n": 0, "error": meta.get("error") or "universe 为空"}
+    codes = [c for c, _, _ in universe]
+    groups = [g for _, g, _ in universe]
+    logmv = np.log(np.array([v for _, _, v in universe], dtype=float))
+
+    lo, hi = np.percentile(logmv, [SIZE_WINSOR_LO * 100, SIZE_WINSOR_HI * 100])
+    y = np.clip(logmv, float(lo), float(hi))
+    by = defaultdict(list)
+    for i, g in enumerate(groups):
+        by[g].append(i)
+    eps = np.empty_like(y)
+    for g, ii in by.items():
+        seg = y[ii]
+        eps[ii] = seg - seg.mean()          # ≡ 行业哑变量 OLS 残差
+    pit = (np.array(_rankdata_avg(list(eps))) - 0.5) / len(eps)
+    score = (1.0 - pit) * 10.0
+    out = {c: round(float(s), 4) for c, s in zip(codes, score)}
+    meta.update({"n": len(eps), "n_groups": len(by),
+                 "winsor_cut": [round(float(lo), 6), round(float(hi), 6)],
+                 "eps_abs_group_mean_max": round(max(
+                     abs(float(eps[ii].mean())) for ii in by.values()), 12)})
+    return out, meta
+
+
+def peer_syn_scores(rows, as_of, em=None, sw_map=None, k=DOM_CRED_K):
+    """C 口径 dominant → {c6: {"score", "syn_raw", "n", "cov", "shares"}}。
+
+    ⚠️ 分数在此不含 LIQ 惩罚——惩罚在 `score_rows` 里按个股当日 amount 施加，
+       与生产旧路径同判据、与离线测算 sim_size_l2c.score_variant_comp 同顺序。
+    """
+    if em is None:
+        em = load_em_all()
+    if sw_map is None:
+        try:
+            sw_map = json.load(open(os.path.join(HERE, "sector", "sw_map.json"), encoding="utf-8"))
+        except Exception:
+            sw_map = {}
+    l2map = (sw_map or {}).get("l2") or {}
+    l2mem = (sw_map or {}).get("l2_members") or {}
+    pool_c6 = set()
+    for r in rows:
+        c = (r.get("code") or "").strip().lower()
+        pool_c6.add(c[2:] if len(c) > 6 and c[:2] in ("sh", "sz", "bj") else c)
+
+    def pair(c6):
+        ind = em.get(c6)
+        if not ind:
+            return None, None
+        periods_desc = sorted({p for dd in ind.values() for p in dd}, reverse=True)
+        P = pit_period(periods_desc, as_of)
+        if not P:
+            return None, None
+        return pit_ttm_pair(ind, P)
+
+    out = {}
+    for l2, mem in l2mem.items():
+        peers = []
+        for c6 in mem:
+            rev, prof = pair(c6)
+            if rev is not None or prof is not None:
+                peers.append(c6)
+        if len(peers) < DOM_MIN_PEER_DATA:
+            continue
+        if not any(c in pool_c6 for c in peers):
+            continue
+        data, rev_sum, prof_sum = {}, 0.0, 0.0
+        for c6 in peers:
+            rev, prof = pair(c6)
+            data[c6] = (rev, prof)
+            if isinstance(rev, (int, float)) and rev == rev and rev > 0:
+                rev_sum += rev
+            if isinstance(prof, (int, float)) and prof == prof and prof > 0:
+                prof_sum += prof
+        shares = {}
+        for c6, (rev, prof) in data.items():
+            rs = rev / rev_sum if (isinstance(rev, (int, float)) and rev_sum > 0) else None
+            ps = prof / prof_sum if (isinstance(prof, (int, float)) and prof_sum > 0) else None
+            shares[c6] = (rs, ps)
+        rev_d = {c: v[0] for c, v in shares.items() if v[0] is not None}
+        prof_d = {c: v[1] for c, v in shares.items() if v[1] is not None}
+        rr = rank10(rev_d) if len(rev_d) >= 2 else {c: DOM_NEUTRAL for c in rev_d}
+        pr = rank10(prof_d) if len(prof_d) >= 2 else {c: DOM_NEUTRAL for c in prof_d}
+        n = len(peers)
+        cov = n / max(1, len(mem))
+        w_cred = n / (n + float(k))
+        for c6 in peers:
+            rv, pv = rr.get(c6), pr.get(c6)
+            if rv is None or pv is None:
+                continue
+            syn = DOM_REV_W * rv + DOM_PROFIT_W * pv
+            out[c6] = {"score": round(w_cred * syn + (1.0 - w_cred) * DOM_NEUTRAL, 4),
+                       "syn_raw": round(syn, 4), "n": n, "cov": round(cov, 4),
+                       "shares": shares[c6], "l2": l2}
+    return out
+
+
 def pit_ttm_pair(ind, P):
     """EM 指标字典 → (营业总收入TTM, 扣非净利润TTM)，缺失返回 (None, None)。"""
     if not ind or not P:
@@ -659,6 +846,25 @@ def score_rows(rows, as_of, em=None, price_key="price", mv_key="circ_mv",
     # ---- 方案3：市占率（申万二级行业内占比，本池为分母）----
     shares = build_shares(rows, as_of, em, sw_map, mv_key)
 
+    # ══ v5.5-l2b（2026-12-08 老大裁决）：两个新维的单一实现入口 ══
+    # ① 纯小市值维：全市场样本估行业中枢 → 行业内中性残差 → PIT 翻转。
+    market_size, size_meta = market_size_factor(as_of)
+    if not market_size:
+        print(f"   🚨 [v5.5 score_size] 全市场市值截面不可用（{size_meta.get('error')}）"
+              "→ score_size 全池缺失、0.10 权重空转。检查 top500_all_a.json 日期。")
+    else:
+        print(f"   ✅ [v5.5 score_size] 全市场 {size_meta['n']} 只 / {size_meta['n_groups']} 个申万一级行业，"
+              f"winsor 截断 {size_meta['winsor_cut']}，无行业标签 {size_meta.get('n_no_industry', 0)} 只（→NaN）")
+    # ② dominant C 口径：真实申万二级同业组 ∩ EM PIT + Bühlmann 收缩。
+    #    ⚠️ em/sw_map 由本函数现加载，与离线测算 sim_size_l2c 同源同参。
+    peer_c = peer_syn_scores(rows, as_of, em=em, sw_map=sw_map)
+    if not peer_c:
+        print("   🚨 [v5.5 score_dominant] 真实同业组为空 → dominant 全池缺失、0.10 权重空转。")
+    else:
+        _ns = [v["n"] for v in peer_c.values()]
+        print(f"   ✅ [v5.5 score_dominant C口径] 覆盖 {len(peer_c)} 只，"
+              f"同业组样本 n 中位 {_ns[len(_ns)//2]}（收缩 w=n/(n+{DOM_CRED_K:g})）")
+
     # ---- 模块B 业务份额组内 rank ----
     rev_grp, prof_grp = defaultdict(list), defaultdict(list)
     l2map = (sw_map or {}).get("l2") or {}
@@ -673,7 +879,7 @@ def score_rows(rows, as_of, em=None, price_key="price", mv_key="circ_mv",
     rev_rank = group_rank10(rev_grp)
     prof_rank = group_rank10(prof_grp)
 
-    # ---- 业务份额合成 rank（用于龙头分区）----
+    # ---- 业务份额合成 rank（v5.5：旧池内 syn 仅留痕对照，不再决定 dominant）----
     syn = {}
     for c6 in shares:
         rv = rev_rank.get(c6)
@@ -707,8 +913,14 @@ def score_rows(rows, as_of, em=None, price_key="price", mv_key="circ_mv",
             r["rev_share"] = round(rev_share, 4)
         if isinstance(profit_share, (int, float)):
             r["profit_share"] = round(profit_share, 4)
-        _syn_v = syn.get(c6)
+        # v5.5 L2b：龙头分区与 dominant 分数均改由 C 口径真实同业组决定。
+        #   ⚠️ 判据用**收缩前** syn_raw（与 sim_dominant_v2.score_variant 同），
+        #   收缩后分数会系统性压低小样本组，若拿它判 leader 会二次误伤。
+        _peer = peer_c.get(c6)
+        _syn_v = _peer["syn_raw"] if _peer else None
         is_leader = _syn_v is not None and _syn_v >= DOM_LEADER_THR
+        # v5.5：纯小市值维落分（无申万一级映射/无市值 → None，不 or 0、不填中性）
+        r["score_size"] = market_size.get(c6)
 
         # ---- 模块B 龙头壁垒溢价 ----
         # P0-3（round118）起默认 **全池打分**，不再只给组内前 30%。
@@ -719,8 +931,8 @@ def score_rows(rows, as_of, em=None, price_key="price", mv_key="circ_mv",
         #   「全池都在龙头维度上排序，非龙头按份额排名拿低分」。后者更符合
         #   「份额排名是一个连续变量」的事实，但**不是**「非龙头也享受龙头溢价」。
         if dominant_scope == "pool" or is_leader:
-            if _syn_v is not None:
-                dom = _syn_v
+            if _peer is not None:
+                dom = _peer["score"]       # v5.5：已含 Bühlmann 信度收缩 w=n/(n+K)
                 biz = max(rev_share if isinstance(rev_share, (int, float)) else 0.0,
                           profit_share if isinstance(profit_share, (int, float)) else 0.0)
                 # 2026-11-25 裁决（选项1）：市值一致性校验**只打标记、不打折**。
@@ -809,8 +1021,9 @@ def score_rows(rows, as_of, em=None, price_key="price", mv_key="circ_mv",
         else:
             print(f"   🏛️ [模块B 龙头壁垒] 落分 {n_dom} 只（业务份额组内前 30%，旧口径）")
     if dominant_scope == "pool" and n_dom:
-        print(f"      ⚠️ 暴露不对称：非龙头同时拿 size_growth(.20)+dominant(.10)=0.30，"
-              f"龙头仅 dominant(.10) → 市值大类单股暴露差 3 倍（须在页面/报告披露）")
+        print(f"      ⚠️ v5.5 L2b：size_growth 权重已归零（仅留痕），市值大类为 "
+              f"score_size(.10)+score_dominant(.10)=0.20，不再有 3 倍暴露不对称；"
+              f"旧对照口径见 v4.13/v5.0 裁决记录")
 
     # ---- v5.0（2026-11-23）：市值双维合并取高 + 缺维原因标记 ----
     # 审计发现（评分审计_TOP20_2026-11-23）：P0-3 把 dominant_scope 改成 pool 后，

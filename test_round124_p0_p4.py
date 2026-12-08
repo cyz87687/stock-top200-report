@@ -170,7 +170,7 @@ class TestConstraintsRespected(unittest.TestCase):
         "估值": ["score_ep"],
         "低波": ["score_lowvol20"],
         "技术反转": ["score_bias60", "score_rsi_rev", "score_tech_neg"],
-        "市值": ["score_size_growth", "score_dominant"],
+        "市值": ["score_size", "score_dominant"],
         "业绩动量": ["score_growth"],
     }
 
@@ -244,7 +244,14 @@ class TestWeightsUntouched(unittest.TestCase):
         #   （Σw=1.0、7 生效维不变）。属披露/口径升级，不是权重变更。
         #   total 跨 v5.3/v5.4 禁比；先验产品裁决非 IC 背书（G5 未过、IC 与头部超额反向），
         #   禁称「经验证的 alpha」。
-        self.assertEqual(h, "17b081754661752d8b62295e25ccd4bb6524833b",
+        # ⚠️ 2026-12-08 指纹更新（17b08175 → 228af2bc），是哪一步改的：
+        #   v5.5-l2b-size-dominant-split —— 老大裁决「采用 L2b」：
+        #   score_size_comb 0.20→0（退为留痕），score_size 0→0.10（全市场行业中性纯小市值，
+        #   不装 anchor_gate），score_dominant 0→0.10（真实申万二级同业组 + Bühlmann w=n/(n+10)）。
+        #   **这是真实权重变更**，生效维 7→8、Σ=1.00；八处同步 + 三表同步已由
+        #   verify_weights_round36 PASS；两维唯一实现与离线测算逐股零误差（verify_l2b_implementation）。
+        #   total 跨 v5.4/v5.5 禁比；准入五门 FAIL / G5 未过 → 产品裁决非 IC 背书，禁称经验证 alpha。
+        self.assertEqual(h, "228af2bcbd5455109958b78b21a27c34b0160b91",
                          "factor_weights.json 指纹变了 —— 改动前先回答「是哪一步改的」")
 
     def test_version_still_v417(self):
@@ -260,6 +267,12 @@ class TestWeightsUntouched(unittest.TestCase):
         self.assertEqual(d["weights"]["score_tech_neg"], 0.0)
         self.assertEqual(d["weights"]["score_es"], 0.0)
         self.assertEqual(d["weights"]["score_ep"], 0.20)
+        # v5.5 L2b：生效维 7→8，市值大类拆两维（不再有 score_size_comb 生效）
+        _eff = {k for k, v in d["weights"].items() if float(v or 0) > 0}
+        self.assertEqual(len(_eff), 8, "L2b 起生效维 8 个")
+        self.assertAlmostEqual(float(d["weights"].get("score_size") or 0), 0.10, places=6)
+        self.assertAlmostEqual(float(d["weights"].get("score_dominant") or 0), 0.10, places=6)
+        self.assertAlmostEqual(float(d["weights"].get("score_size_comb") or 0), 0.0, places=6)
         self.assertAlmostEqual(sum(float(v or 0) for v in d["weights"].values()), 1.0)
 
 

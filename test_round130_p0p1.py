@@ -79,8 +79,14 @@ class TestScoringKernelP01(unittest.TestCase):
         #   score_ep 0.15→0.20（唯一合法回收去处）。
         #   本断言原为「本轮不得改权重或生效维数」的**冻结锁**；权重经老大裁决
         #   正式变更后，须显式更新锁（否则改权重会静默通过 = 冻结锁失效）。
-        self.assertEqual(len(a["weights"]), 7,
-                         "v5.1 起生效维 7 个（score_es 归零转 pending_dims）")
+        # ⚠️ 2026-12-08（v5.5 L2b，老大裁决）显式更新冻结锁：
+        #   生效维 7→8 —— score_size_comb 归零退为留痕，score_size / score_dominant 各 0.10 生效。
+        self.assertEqual(len(a["weights"]), 8,
+                         "v5.5 L2b 起生效维 8 个（size/dominant 拆维）")
+        self.assertAlmostEqual(float(a["weights"].get("score_size") or 0.0), 0.10, places=6)
+        self.assertAlmostEqual(float(a["weights"].get("score_dominant") or 0.0), 0.10, places=6)
+        self.assertNotIn("score_size_comb", a["weights"],
+                         "score_size_comb 已归零退为留痕字段")
         self.assertNotIn("score_es", a["weights"],
                          "score_es 已退出生效维（研究项）")
         self.assertAlmostEqual(float(a["weights"].get("score_ep") or 0.0), 0.20,

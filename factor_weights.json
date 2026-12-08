@@ -1,11 +1,12 @@
 {
-  "version": "v5.4-four-boundary-fix",
+  "version": "v5.5-l2b-size-dominant-split",
   "fitted_at": "2026-11-04 23:49:54",
   "target_horizon": 20,
-  "score_gates": "round129（2026-11-05，老大指令「按建议修改权重」）：G1 成长存量门槛——cagr3 缺失/为负 → score_growth 与 score_size_growth 封顶 5.0 让位中性（无存续锚不给成长溢价）；G2 质量现金红旗——OCF/NI<0 扣 2.0、accruals<-10 扣 1.5（floor 0，缺值不扣）；G3 PEG 分母改「cagr3 × 估值阶梯隐含增速」可用组件均值（切断脉冲增速→PEG虚小→严重低估加分的二次奖励链）。⚠️ weights 向量与 v4.18 逐字节一致（仅评分口径升级）——total 跨 v4.18/v4.19 禁比。 | v5.0（2026-11-23，评分审计驱动）：P0-A 市值双维**合并取高** score_size_comb=max(size_growth, dominant)，消除「同一市值事实算两次分」（原非龙头同时拿 .20+.10=.30）；合并后是**一个因子** → 权重 0.20（天然满足 dim_cap 0.20，无需豁免），原大类回收的 0.10 流向 quality(0.10→0.15) 与新增 score_es(0.05)，Σ=1.00；P0-B 缺维分层：结构性不适用（龙头无 size_growth）**剔分母**、真缺数据**按 0**，取代旧口径「一律填中性 5.0」（审计认定白送分：全池 1275 分≈128 只满分红）；P0-C 成长维接入营收增速 revg（α=0.30，申万一级行业内百分位，混入 composite 后再 rank）；P0-D 新增 score_es（业绩超预期，权 0.05，超预期10/符合5/低于2，无数据=缺维非0分）；P1-E quality 0.10→0.15、fund 0.20→0.15（让渡以满足「基本面」大类 ≤0.30，同时缩小 fund 门控覆盖 0% 的不可验证敞口）、ep 0.10→0.15、es +0.05；P1-F G1 成长门槛新增中间档：0<cagr3≤5% → 成长封顶 6.0（弱存量锚）。⚠️ 全部为**先验产品裁决**，非 IC 背书（G5 未闭合、fund 门控覆盖 0%）；禁称经验证的 alpha；total 跨版本禁比。 | v5.1（2026-11-25，老大裁决「落方案a，评分加到估值中，负基数归 structural」）：**方案 A 落地** —— score_es 权重 0.05→0（转 pending_dims 研究项，权重表=实际生效权重，清「名义5%/实际0」口径债），score_ep 0.15→0.20（唯一合法回收去处：基本面大类 fund+quality 已打满 .30 且 fund 已结案禁降、市值/业绩动量大类触 dim_cap、技术反转组属技术因子不宜承接业绩信息）。ep 加权为**产品裁决非 IC 背书**（G5 未闭合、准入裁决 G1/G2 FAIL 为既存advisory 状态），禁称『经验证的 alpha』；total 跨 v5.0/v5.1 禁比。负基数归 structural：ES 负基数（去年同期单季净利≤0→增速无定义）判 structural（分子分母同剔），禁按 zero 罚 0 分，判据唯一实现见 earnings_surprise。⚠️ 主页披露须从『名义5%、覆盖<30%让渡』改写为『未启用（研究项）+ 启用门槛』；禁写死『名义5%』。 | v5.2（2026-11-27，老大裁决『按你的方案a改，3个隐患也全改』全量进总分）：Top50 三隐患逐项落地，权重向量逐字节不变（仍 7 生效维、Σ=1.00、score_es=0）。①隐患一 成长封顶失效：`growth_factor_b.gq_neg_final_cap`(g_q<0→最终 score_growth≤4.0)，百分位之后再钉一次（旧 gq_neg_cap_0.4 只作用中间 composite 治显示不治排序），step2 与 enhance 双装；g_q 缺失/负基数不误伤。②隐患二 估值双天花板：`growth_factor_b.ep_quality_gate` 将 round105 硬钉 6.0 改软降权 ep=max(6.0,ep_raw−2.0) 保留区分度；本季亏损(q_profit<0)仍硬封顶不豁免；龙头豁免(mode=exempt)未启用——质量分做 gate 有内生性，待 walkforward。③隐患三 组合层 pick_portfolio per_sector 3→2（现成机制不改评分）。④方案A 研究层：77只封顶失效票监控清单+影子分对照落盘（仅研究不回主页），ep_capped/growth_capped 徽标 + Top50 申万二级集中度披露上线。⚠️ 全部为**先验产品裁决**，非 IC 背书（G5 未过、长面板因缺 score_size_comb 重建失败、IC 与头部超额方向相反）；禁称『经验证的 alpha』、禁按 IC 排权重；total 跨 v5.1/v5.2 禁比，须走版本公告。 | v5.3（2026-11-29，老大裁决『p0和p1全改，忽略行业集中度』）：P0/P1 五处全落地，权重向量逐字节不变（仍 7 生效维、Σ=1.00、score_es=0）。P0-a: lowbase_growth_cap 传参错位修复——文档写 OCF/NI<0 实际传 ocfg(每股经营现金流增速)，改传真实 q_ocf_ni（step2 落盘、enhance 同口径），德明利/商络电子现金红旗不再漏触发。P0-b: 评级文案与买卖指令解耦——唯一判据 rating_policy.rate/regrade_advice，step2/enhance/apply_sector/gen_report 四处全改；S/A 改研究优先级表述，质量<6/现金红旗/预测陈旧强制『需基本面复核』，禁自动生成重仓/加仓指令。P1-a: gq_neg_final_cap 一刀切4.0→三档（轻微[-1%,0)→6.5/明确[-10%,-1%)→5.0/严重<-10%→4.0），gq_band 唯一判据；全池受影响321只(轻微9/明确35/严重277)。P1-b: ep_quality_gate 拆命中原因(q_loss/gq_neg/qoq_confirmed/qoq_unconfirmed)，QoQ 降权加连续两季确认(qoq_prev=qoq−qoq_chg反推)，单季环比疑季节性不降权；返回三值，step2 落盘 ep_gate_reason。P1-c: extreme_growth_review_flags 极端值复核标记(g_q>1000%/cagr3>100%/roe>100%)，只标记不扣分，页面徽标披露。⚠️ 全部为**先验产品裁决**，非 IC 背书（G5 未过、IC 与头部超额反向、长面板重建失败）；禁称『经验证的 alpha』、禁按 IC 排权重；total 跨 v5.1/v5.2/v5.3 禁比，须走版本公告。行业集中度（P2）本次按老大指示不改，per_sector=2 维持。 | v5.4（2026-11-30，老大裁决「上轮P0和P1建议全改」）：权重向量逐字节不变（仍 7 生效维、Σ=1.00、score_es=0），四项均为**披露/口径**修复不改 total 计算内核。P0-1 极端增速标记空档：extreme_growth_review_flags 新增相对判据 extreme_growth_gap（单点增速/CAGR≥3 倍且单点落[50%,1000%)），修补 50%~1000% 中度失真空档（粤桂股份 raw164%/CAGR18.9% 从漏检→标记）；只标不扣分。P0-2 轻微负增长双维重复扣分：ep_quality_gate 的 gq_neg 在轻微档[-1%,0)改不降权（reason=gq_neg_mild，成长维已分档封顶6.5），明确/严重档维持；step2 禁设 ep_capped=mild。P1-1 需复核标签改全池相对分位：rating_policy.calibrate_quality_floor 取质量分后25%（p15 落在 0 堆积区故上探，零桶守卫），join 极端标记；apply_sector 落盘 review_policy 元字段、gen_report 读取，判据唯一实现；全池复核 70.2%→51.0%（真实现金红旗不消除），Top200 61→49。P1-2 step2 落盘 g_q 原始字段（方式B小数倍，与 growth_raw 百分数区分语义）。⚠️ 全部先验产品裁决非 IC 背书（G5 未过、IC 与头部超额反向），禁称经验证 alpha；total 跨 v5.3/v5.4 禁比。",
+  "score_gates": "round129（2026-11-05，老大指令「按建议修改权重」）：G1 成长存量门槛——cagr3 缺失/为负 → score_growth 与 score_size_growth 封顶 5.0 让位中性（无存续锚不给成长溢价）；G2 质量现金红旗——OCF/NI<0 扣 2.0、accruals<-10 扣 1.5（floor 0，缺值不扣）；G3 PEG 分母改「cagr3 × 估值阶梯隐含增速」可用组件均值（切断脉冲增速→PEG虚小→严重低估加分的二次奖励链）。⚠️ weights 向量与 v4.18 逐字节一致（仅评分口径升级）——total 跨 v4.18/v4.19 禁比。 | v5.0（2026-11-23，评分审计驱动）：P0-A 市值双维**合并取高** score_size_comb=max(size_growth, dominant)，消除「同一市值事实算两次分」（原非龙头同时拿 .20+.10=.30）；合并后是**一个因子** → 权重 0.20（天然满足 dim_cap 0.20，无需豁免），原大类回收的 0.10 流向 quality(0.10→0.15) 与新增 score_es(0.05)，Σ=1.00；P0-B 缺维分层：结构性不适用（龙头无 size_growth）**剔分母**、真缺数据**按 0**，取代旧口径「一律填中性 5.0」（审计认定白送分：全池 1275 分≈128 只满分红）；P0-C 成长维接入营收增速 revg（α=0.30，申万一级行业内百分位，混入 composite 后再 rank）；P0-D 新增 score_es（业绩超预期，权 0.05，超预期10/符合5/低于2，无数据=缺维非0分）；P1-E quality 0.10→0.15、fund 0.20→0.15（让渡以满足「基本面」大类 ≤0.30，同时缩小 fund 门控覆盖 0% 的不可验证敞口）、ep 0.10→0.15、es +0.05；P1-F G1 成长门槛新增中间档：0<cagr3≤5% → 成长封顶 6.0（弱存量锚）。⚠️ 全部为**先验产品裁决**，非 IC 背书（G5 未闭合、fund 门控覆盖 0%）；禁称经验证的 alpha；total 跨版本禁比。 | v5.1（2026-11-25，老大裁决「落方案a，评分加到估值中，负基数归 structural」）：**方案 A 落地** —— score_es 权重 0.05→0（转 pending_dims 研究项，权重表=实际生效权重，清「名义5%/实际0」口径债），score_ep 0.15→0.20（唯一合法回收去处：基本面大类 fund+quality 已打满 .30 且 fund 已结案禁降、市值/业绩动量大类触 dim_cap、技术反转组属技术因子不宜承接业绩信息）。ep 加权为**产品裁决非 IC 背书**（G5 未闭合、准入裁决 G1/G2 FAIL 为既存advisory 状态），禁称『经验证的 alpha』；total 跨 v5.0/v5.1 禁比。负基数归 structural：ES 负基数（去年同期单季净利≤0→增速无定义）判 structural（分子分母同剔），禁按 zero 罚 0 分，判据唯一实现见 earnings_surprise。⚠️ 主页披露须从『名义5%、覆盖<30%让渡』改写为『未启用（研究项）+ 启用门槛』；禁写死『名义5%』。 | v5.2（2026-11-27，老大裁决『按你的方案a改，3个隐患也全改』全量进总分）：Top50 三隐患逐项落地，权重向量逐字节不变（仍 7 生效维、Σ=1.00、score_es=0）。①隐患一 成长封顶失效：`growth_factor_b.gq_neg_final_cap`(g_q<0→最终 score_growth≤4.0)，百分位之后再钉一次（旧 gq_neg_cap_0.4 只作用中间 composite 治显示不治排序），step2 与 enhance 双装；g_q 缺失/负基数不误伤。②隐患二 估值双天花板：`growth_factor_b.ep_quality_gate` 将 round105 硬钉 6.0 改软降权 ep=max(6.0,ep_raw−2.0) 保留区分度；本季亏损(q_profit<0)仍硬封顶不豁免；龙头豁免(mode=exempt)未启用——质量分做 gate 有内生性，待 walkforward。③隐患三 组合层 pick_portfolio per_sector 3→2（现成机制不改评分）。④方案A 研究层：77只封顶失效票监控清单+影子分对照落盘（仅研究不回主页），ep_capped/growth_capped 徽标 + Top50 申万二级集中度披露上线。⚠️ 全部为**先验产品裁决**，非 IC 背书（G5 未过、长面板因缺 score_size_comb 重建失败、IC 与头部超额方向相反）；禁称『经验证的 alpha』、禁按 IC 排权重；total 跨 v5.1/v5.2 禁比，须走版本公告。 | v5.3（2026-11-29，老大裁决『p0和p1全改，忽略行业集中度』）：P0/P1 五处全落地，权重向量逐字节不变（仍 7 生效维、Σ=1.00、score_es=0）。P0-a: lowbase_growth_cap 传参错位修复——文档写 OCF/NI<0 实际传 ocfg(每股经营现金流增速)，改传真实 q_ocf_ni（step2 落盘、enhance 同口径），德明利/商络电子现金红旗不再漏触发。P0-b: 评级文案与买卖指令解耦——唯一判据 rating_policy.rate/regrade_advice，step2/enhance/apply_sector/gen_report 四处全改；S/A 改研究优先级表述，质量<6/现金红旗/预测陈旧强制『需基本面复核』，禁自动生成重仓/加仓指令。P1-a: gq_neg_final_cap 一刀切4.0→三档（轻微[-1%,0)→6.5/明确[-10%,-1%)→5.0/严重<-10%→4.0），gq_band 唯一判据；全池受影响321只(轻微9/明确35/严重277)。P1-b: ep_quality_gate 拆命中原因(q_loss/gq_neg/qoq_confirmed/qoq_unconfirmed)，QoQ 降权加连续两季确认(qoq_prev=qoq−qoq_chg反推)，单季环比疑季节性不降权；返回三值，step2 落盘 ep_gate_reason。P1-c: extreme_growth_review_flags 极端值复核标记(g_q>1000%/cagr3>100%/roe>100%)，只标记不扣分，页面徽标披露。⚠️ 全部为**先验产品裁决**，非 IC 背书（G5 未过、IC 与头部超额反向、长面板重建失败）；禁称『经验证的 alpha』、禁按 IC 排权重；total 跨 v5.1/v5.2/v5.3 禁比，须走版本公告。行业集中度（P2）本次按老大指示不改，per_sector=2 维持。 | v5.4（2026-11-30，老大裁决「上轮P0和P1建议全改」）：权重向量逐字节不变（仍 7 生效维、Σ=1.00、score_es=0），四项均为**披露/口径**修复不改 total 计算内核。P0-1 极端增速标记空档：extreme_growth_review_flags 新增相对判据 extreme_growth_gap（单点增速/CAGR≥3 倍且单点落[50%,1000%)），修补 50%~1000% 中度失真空档（粤桂股份 raw164%/CAGR18.9% 从漏检→标记）；只标不扣分。P0-2 轻微负增长双维重复扣分：ep_quality_gate 的 gq_neg 在轻微档[-1%,0)改不降权（reason=gq_neg_mild，成长维已分档封顶6.5），明确/严重档维持；step2 禁设 ep_capped=mild。P1-1 需复核标签改全池相对分位：rating_policy.calibrate_quality_floor 取质量分后25%（p15 落在 0 堆积区故上探，零桶守卫），join 极端标记；apply_sector 落盘 review_policy 元字段、gen_report 读取，判据唯一实现；全池复核 70.2%→51.0%（真实现金红旗不消除），Top200 61→49。P1-2 step2 落盘 g_q 原始字段（方式B小数倍，与 growth_raw 百分数区分语义）。⚠️ 全部先验产品裁决非 IC 背书（G5 未过、IC 与头部超额反向），禁称经验证 alpha；total 跨 v5.3/v5.4 禁比。 | v5.5（2026-12-08，老大裁决「采用 L2b」）：**真实权重变更**——score_size_comb 0.20→0（退为留痕字段），score_size 0→0.10（纯小市值维，全市场行业中性+PIT，不装成长存量门槛），score_dominant 0→0.10（真实申万二级同业组+Bühlmann 收缩 C 口径）。生效维 7→8，Σ=1.00；市值大类 0.20 不变（dim_cap/group_cap 均满足）。目的：解决「综合Ⅱ池内3只第一=满分10」的小组免费满分缺陷，同时保留龙头溢价。⚠️ 两维为**产品裁决**，weight_admission_gate 五门 FAIL、G5 未过，禁称经验证的 alpha；total 跨 v5.4/v5.5 禁比，须走版本公告。",
   "method": "v4.18-c1-head-excess：2026-11-04 round128「全部改动」裁决，采纳 P0-4 实证里唯一全档改善的 C1 方案。tech_neg .10→0（IC −0.0069 / NW t −0.67，与 0 无法区分，属机会成本而非负 alpha）、growth .10→.20。依据 data/weight_p04_constrained.json（C1_min_techneg_to_growth）：N6/N10/N13/N30/N50 全档优于现行（+0.14~+1.13pp），代价复合 IC −10%（+0.0539→+0.0485）。⭐ 目标函数是 **TopN 头部超额**（生产持仓 6~13 只），不是全截面 IC —— 实测两者方向相反：lowvol20 IC +0.0828 但 TopN 全区间负，size_growth IC +0.0337 但 TopN 全程正。**禁按 IC 排权重**。⚠️ 仍是产品裁决、非 IC 背书：G5 样本外未闭合、fund(0.20) 长面板无历史快照，禁止表述为『经验证的 alpha』。target_horizon=20 不变。 实测逐档：N6 −0.879→+0.250、N10 −0.531→+0.140、N13 −0.283→+0.378、N30 +0.366→+0.573、N50 +0.578→+0.718（pp）。",
   "weights": {
-    "score_size_comb": 0.2,
+    "score_size_comb": 0.0,
+    "score_dominant": 0.1,
     "score_fund": 0.15,
     "score_growth": 0.2,
     "score_quality": 0.15,
@@ -18,7 +19,7 @@
     "score_size_ind": 0.0,
     "score_news": 0.0,
     "score_theme_neg": 0.0,
-    "score_size": 0.0,
+    "score_size": 0.1,
     "score_sector": 0.0,
     "score_oversold60": 0.0,
     "score_vol_pulse": 0.0,
@@ -27,7 +28,8 @@
     "score_attention": 0.0
   },
   "prior_weights": {
-    "score_size_comb": 0.2,
+    "score_size_comb": 0.0,
+    "score_dominant": 0.1,
     "score_fund": 0.15,
     "score_growth": 0.2,
     "score_quality": 0.15,
@@ -40,7 +42,7 @@
     "score_size_ind": 0.0,
     "score_news": 0.0,
     "score_theme_neg": 0.0,
-    "score_size": 0.0,
+    "score_size": 0.1,
     "score_sector": 0.0,
     "score_oversold60": 0.0,
     "score_vol_pulse": 0.0,
@@ -487,6 +489,7 @@
   "factor_ic_target_h": {},
   "lambda_scan": [],
   "notes": [
+    "【v5.5-l2b-size-dominant-split】2026-12-08 老大裁决采用 L2b：score_size 与 score_dominant 拆成两个独立生效维（各 0.10），score_size_comb 权重归零仅留痕。唯一实现 ep_size_ind.market_size_factor / peer_syn_scores；八处同步+三表同步+三个冻结锁已显式更新；verify_l2b_implementation.py 逐股校验与离线测算零误差。⚠️ 五门 FAIL/G5 未过，属产品裁决非 IC 背书；禁称经验证 alpha，禁跨 v5.4/v5.5 比较 total。",
     "【v4.18-c1-head-excess】2026-11-04 round128 落地 C1：tech_neg .10→0 / growth .10→.20。八处同步（本 json 的 weights+prior_weights、factor_eval.PRIOR_W10、step2/enhance/apply 的 _W_PRIOR_10D、gen_report._fb 与 _rf_W_ACT）+ 测试指纹锁同步。约束校验 PASS：Σ=1.00 / growth .20 恰为单因子上限 / 业绩动量组 .20≤.30 / 技术反转组 .20→.10。代价 IC −10%，收益是头部超额全档改善。⚠️ 本轮同时修了长面板 dominant 回填的 em 转置 bug，长面板有效权重 Σ 由 0.70 提升到 0.80（fund .20 仍是真盲区）。",
     "【v4.17-cycle-rules】2026-11-02 round108 指令D 落地：growth .05→.10 / rsi_rev .10→.05；新增「业绩动量」大类（cap .30）；growth 合成分 P1g 去重（纯 rank_Gq）；新增周期标签单一来源 sector/cycle_industry.json（20 个申万二级，含光伏）；新增规则1（毛利率抬升>3pp 扣 10%）+规则2（去均值 ΔG_q≥p80 扣 15%，上限 25%），仅强周期股生效。⚠️ 规则1 原方案「毛利率波动 std>行业p60」实测 lift 0.945 方向反了已换口径；⚠️ 相同阈值下周期/非周期次期回落幅度几乎相同 → 门控合法性来自 autocorr 结构差异（去均值后周期 −0.55 vs 非周期 −0.02），禁宣称『只有周期股会回落』。",
     "【v4.16.1-gray-growth】v4.16.1-gray-growth：2026-10-31 round105 P0-2「业绩动量进总分」。score_growth 0→0.05（方式B·单季扣非 G_q/QoQ 合成分，产品裁决=业绩变脸响应通道；round105 实锤旧 total 对业绩变脸零响应），score_tech_neg 0.15→0.10（近乎常数注记维让渡）。门禁裁决=FAIL（G1=True/G2=True/G3=True/G4=True/G5=False）。⚠️ 面板 panel_round66 无 score_growth 列——门禁对该维是盲区，其判定仅覆盖 tech_neg 变化后的 8 维归一复合；growth .05 非 IC 证据背书。灰度性质同 v4.16（G5 样本量缺口未闭合，P0 池前视重建仍开放）——禁止表述为『经验证的 alpha』。v4.15 约束沿用：单因子≤0.20/5 大类各≤0.30/Σ=1。",
@@ -527,14 +530,15 @@
         "score_tech_neg"
       ],
       "市值": [
-        "score_size_comb"
+        "score_size",
+        "score_dominant"
       ],
       "业绩动量": [
         "score_growth",
         "score_es"
       ]
     },
-    "enforcement": "verify_weights_round36.py 必须逐项校验，FAIL 则不出图。v5.0：市值大类合并为 score_size_comb（0.20，合并后是**一个因子**→ 天然满足 dim_cap 0.20，无需豁免）；业绩动量大类含新增 score_es。"
+    "enforcement": "verify_weights_round36.py 必须逐项校验，FAIL 则不出图。v5.5（L2b）：score_size_comb 权重归零（仅留痕，不进合成分），市值大类拆为 score_size 0.10 + score_dominant 0.10（Σ=0.20≤group_cap 0.30，单因子均≤dim_cap 0.20）。score_size=全市场行业中性纯小市值（log_mv→全截面1%/99% winsor→申万一级哑变量残差→经验PIT→1-pit），不装 anchor_gate；score_dominant 改用真实申万二级同业组(l2_members∩EM PIT)+Bühlmann w=n/(n+10)收缩。两维唯一实现 ep_size_ind.market_size_factor / peer_syn_scores，verify_l2b_implementation.py 已逐股校验与离线测算零误差。total 跨 v5.4/v5.5 禁比；五门未过，禁称经验证 alpha。"
   },
   "weight_scheme_decision": {
     "adopted": "C1",
@@ -588,5 +592,22 @@
       "missing_reason_rule": "规划规则（当前无数据，不生效）：负基数（去年同期单季净利≤0 → 同比无定义）归 structural，分子分母同剔；禁按 zero 罚 0 分。",
       "data_note": "2026-11-26 起 score_es / es / es_meta / missing_reason.score_es 不再写入 scored 与页面；三季度事实分析改用 Wind/东财 MCP 的 2026Q3 实际披露数据，见 docs/三季度数据源替换说明_2026-11-26.md。"
     }
+  },
+  "l2b_decision": {
+    "decided_by": "老大 2026-12-08「采用 L2b 方案：size、dominant 拆分为独立二维，dominant 执行真实同业组 + 样本信度收缩 C 口径」",
+    "version_before": "v5.4-four-boundary-fix",
+    "weights_before": {
+      "score_size_comb": 0.2
+    },
+    "weights_after": {
+      "score_size": 0.1,
+      "score_dominant": 0.1,
+      "score_size_comb": 0.0
+    },
+    "size_definition": "log(circ_mv) → 全截面1%/99% winsorize → 申万一级哑变量OLS残差(=行业内去均值) → 经验CDF的PIT → (1-pit)*10；无行业标签→NaN；不装 anchor_gate",
+    "dominant_definition": "申万二级 l2_members ∩ EM PIT 真实同业组；份额分母=同业正数求和；syn=0.5*rev_rank+0.5*prof_rank；w=n/(n+10)；score=w*syn+(1-w)*5.0；LIQ 惩罚/leader阈值/市值一致性标记维持原判据",
+    "evidence": "reports/feasibility_size_factor_2026-12-08.md / reports/top20_L2_L3_2026-12-08.md；粤桂 dom 10.00→6.59、榜首粤桂92.28→富特81.63",
+    "admission": "weight_admission_gate 五门 FAIL（既存）、G5 walkforward n_oos=0；本变更为产品裁决，非 IC 背书",
+    "comparability": "total 跨 v5.4/v5.5 禁比"
   }
 }

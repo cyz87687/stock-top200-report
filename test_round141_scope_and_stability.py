@@ -301,6 +301,15 @@ class TestRankMonitorAndRealFacts(unittest.TestCase):
                          "score_es 已转 pending_dims，不应在生效维")
         self.assertAlmostEqual(float(_w.get("score_ep") or 0), 0.20, places=6,
                                msg="v5.1 起 score_ep = 0.20（回收 ES 的 5pp）")
+        # v5.5 L2b（2026-12-08 老大裁决）：两维独立生效，旧合并维退为留痕。
+        self.assertIn("score_size", _eff, "L2b 起 score_size 为生效维")
+        self.assertIn("score_dominant", _eff, "L2b 起 score_dominant 为生效维")
+        self.assertNotIn("score_size_comb", _eff, "L2b 起 score_size_comb 权重归零")
+        self.assertAlmostEqual(float(_w.get("score_size") or 0), 0.10, places=6)
+        self.assertAlmostEqual(float(_w.get("score_dominant") or 0), 0.10, places=6)
+        self.assertEqual(len(_eff), 8, "L2b 生效维 8 个")
+        self.assertTrue(str(fw.get("l2b_decision") or "").strip(),
+                        "L2b 裁决须在权重表留痕（版本/口径/禁比/准入状态）")
         # 权重表须与 prior_weights 逐键相等（verify_weights_round36 之外再加一道）
         _pw = fw.get("prior_weights") or {}
         self.assertEqual(_pw, _w, "prior_weights 必须与 weights 逐键相等")

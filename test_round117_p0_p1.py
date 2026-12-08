@@ -428,14 +428,21 @@ class TestWeightsConsistency(unittest.TestCase):
             self.skipTest("factor_weights.json 不存在")
         h = hashlib.sha1(open(p, "rb").read()).hexdigest()
         self.assertEqual(
-            h, "c9104e9d684163d9d7554dfab29904ad5c14b2d8",
-            "factor_weights.json 指纹变了（v4.19-c1-sustain-gates）。"
+            h, "228af2bcbd5455109958b78b21a27c34b0160b91",
+            "factor_weights.json 指纹变了（v5.5-l2b-size-dominant-split）。"
             "若确为有意的权重变更，请同步八处入口 + verify_weights_round36.py "
             "并把本断言更新为新指纹。"
             "⚠️ 2026-11-05 round129 指纹更新（d29ada11→c9104e9d），是哪一步改的："
             "仅 version 字段 v4.18→v4.19 + 新增 score_gates 说明键，"
             "weights/dim_max 与 v4.18 **逐字节一致**（已脚本核对）——"
-            "score 口径升级（G1 成长存量门槛/G2 质量现金红旗/G3 PEG 换源），不是权重变更。")
+            "score 口径升级（G1 成长存量门槛/G2 质量现金红旗/G3 PEG 换源），不是权重变更。"
+            "⚠️ 2026-12-08 指纹更新（17b08175→228af2bc，v5.5-l2b-size-dominant-split，"
+            "老大裁决采用 L2b）：**真实权重变更** —— score_size_comb .20→0（留痕），"
+            "score_size 0→.10（全市场行业中性纯小市值），score_dominant 0→.10"
+            "（真实同业组+Bühlmann 收缩 C 口径），生效维 7→8、Σ=1.00。"
+            "八处同步由 verify_weights_round36 PASS；两维与离线测算零误差。"
+            "total 跨 v5.4/v5.5 禁比；五门 FAIL/G5 未过，禁称经验证 alpha。"
+            "（本断言长期停在 c9104e9d 属僵尸锁，v5.2~v5.4 期间一直失败，本次随 L2b 一并修复。）")
 
     def test_six_entries_consistent(self):
         """跑 verify_weights_round36 的核心校验（子进程，避免污染本进程）"""
