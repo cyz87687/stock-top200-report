@@ -260,8 +260,19 @@ class TestQualityAndPreregistryP14(unittest.TestCase):
         self.assertEqual(v["n_candidates"], 4)
         self.assertEqual(v["n_implemented"], 2)
         self.assertEqual(v["manifest_sha256"], reg.manifest_sha256())
-        self.assertTrue(all(c["status"] != "IN_PRODUCTION"
-                            for c in reg.PREREGISTERED))
+        # ⚠️ 2026-12-09 v5.6：QN-01（rank_z 组内标准化）经老大裁决上生产，
+        #   但**未走冻结前瞻 OOS** —— 不得静默通过，必须进 production_without_oos
+        #   并在每次 --verify 输出中暴露。此处把「绕过 OOS」从隐性变成显式断言。
+        self.assertEqual(v["production_without_oos"], ["QN-01"])
+        for c in reg.PREREGISTERED:
+            if c["id"] in v["production_without_oos"]:
+                self.assertFalse(
+                    c["production_authorization"]["oos_completed"],
+                    "绕过 OOS 的候选必须在 production_authorization 中如实标注")
+                self.assertTrue(c["production_authorization"]["oos_commitment"],
+                                "绕过 OOS 必须带前瞻回退承诺")
+            else:
+                self.assertNotEqual(c["status"], "IN_PRODUCTION")
 
     def test_manifest_detects_tampering(self):
         base = reg.manifest_sha256()

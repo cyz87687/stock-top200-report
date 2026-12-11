@@ -43,7 +43,24 @@ PREREGISTERED = [
         "oos_plan": "切换前须先冻结未来 6 个月真实前瞻记录，不得用构造期数据自评",
         "implemented": True,
         "module": "quality_normalize.score_rows_normalized(method='rank_z')",
-        "status": "CANDIDATE_ONLY_NOT_IN_PRODUCTION",
+        "status": "IN_PRODUCTION_BY_OWNER_RULING_NO_OOS",
+        # ⚠️ 2026-12-09 老大裁决切换（v5.6）。**必须如实记录：本次切换未走 OOS。**
+        #   本登记表的核心用途是阻止「看头部名单→改规则→名单更顺眼→宣告改善」。
+        #   本次确实是在看到头部名单后做的决定，因此不满足 acceptance ③。
+        #   支撑理由不是「名单更好看」，而是**可证伪的口径错误**：
+        #     · ocfg 是同比增速，被放进水平组，量纲超同组 3~4 个数量级
+        #       （全池 [-19316%,+21608%]）→ 属定义性错误，与样本无关；
+        #     · 组间量纲失衡致现金流组 0.4 名义权重实测只兑现 2.4%
+        #       （ocf_ni 与质量分秩相关 +0.2689）→ 名义口径与实效不符。
+        #   但仍须补记：切换后**必须**开启前瞻 OOS 记录，若 6 个月内质量维
+        #   IC 恶化或符号翻转，按 acceptance ①② 回退。
+        "production_authorization": {
+            "date": "2026-12-09",
+            "decided_by": "老大（用户裁决）",
+            "basis": "口径错误修正（ocfg 语义错位 + 组间量纲失衡），非名单优化",
+            "oos_completed": False,
+            "oos_commitment": "切换后开启 6 个月前瞻记录；IC 恶化/符号翻转即回退",
+        },
     },
     {
         "id": "QN-02",
@@ -105,6 +122,11 @@ def verify_registry():
                 problems.append(f"{c.get('id')} 缺字段 {k}")
         if c.get("status") == "IN_PRODUCTION":
             problems.append(f"{c['id']} 未经冻结 OOS 不得标为 IN_PRODUCTION")
+    # ⚠️ 2026-12-09：允许「老大裁决 → 未走 OOS 直接上生产」，但**必须显式暴露**，
+    #   不允许它沉默地混在登记表里。凡 production_authorization.oos_completed 为
+    #   False 的，一律进 disclosed 清单（不是 problem，不阻断，但每次 --verify 都打印）。
+    _no_oos = [c["id"] for c in PREREGISTERED
+               if (c.get("production_authorization") or {}).get("oos_completed") is False]
     return {
         "n_candidates": len(PREREGISTERED),
         "n_implemented": sum(1 for c in PREREGISTERED if c["implemented"]),
@@ -112,8 +134,10 @@ def verify_registry():
         "registered_at": "2026-11-05",
         "problems": problems,
         "ok": not problems,
+        "production_without_oos": _no_oos,
         "note": ("登记表随代码入库；修改会改变 manifest_sha256 并在 git diff 中暴露。"
-                 "禁止在看到头部名单/收益后再调整候选或阈值。"),
+                 "禁止在看到头部名单/收益后再调整候选或阈值。"
+                 "production_without_oos 列出经裁决绕开 OOS 上生产的候选，须持续披露。"),
     }
 
 

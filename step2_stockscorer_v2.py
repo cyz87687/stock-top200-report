@@ -4300,6 +4300,8 @@ def main():
     #   并在 scored 里留痕，禁止把这些股票当成「分数低」而不是「没数据」。
     _KL_BLACKLIST = set()
     _quality_rank, _growth_rank, _quality_cash = {}, {}, {}
+    _quality_groups = {}
+    _quality_caliber = None
     _fin_cache_stats = None
     try:
         import fund_split as _fs_mod
@@ -4343,6 +4345,13 @@ def main():
         _quality_cash = {r["code"]: (r.get("q_ocf_ni"), r.get("q_accruals"))
                          for r in _qg_rows
                          if r.get("q_ocf_ni") is not None or r.get("q_accruals") is not None}
+        # ══ 2026-12-09 v5.6：质量分构成透传（页面披露用，不参与任何打分）══
+        #   fund_split.score_rows 已按同一份截面 z 落盘 q_groups，此处仅搬运，
+        #   禁止在报告层重算（否则页面与实际打分口径会漂移，且无法审计历史）。
+        _quality_groups = {r["code"]: r.get("q_groups")
+                           for r in _qg_rows if r.get("q_groups")}
+        # 质量口径标识（唯一来源 fund_split.QUALITY_CALIBER），供页面出公告
+        _quality_caliber = getattr(_fs_mod, "QUALITY_CALIBER", None)
         print(f"   🧬 质量/成长评分表 (fund_split, PIT≤{_as_of}): "
               f"quality {len(_quality_rank)}/{len(stocks)}，growth {len(_growth_rank)}/{len(stocks)}")
         # ⚠️ 2026-10-31 成长维度单源改造：一律以 growth_factor_b（方式B·单季度扣非
@@ -5451,7 +5460,19 @@ def main():
                 _q_pen += 2.0
                 quality_cash_flags.append("ocf_ni<0")
             if isinstance(_accr, (int, float)) and _accr == _accr and _accr < -10:
-                _q_pen += 1.5
+                # ══ 2026-12-09 v5.6（老大裁决：现金含量仅提示，不改权重）══
+                #   原实现 `_q_pen += 1.5` + 标记「accruals<-10」，现降级为**只标记**。
+                #   根因（reports/quality_dim_diagnosis_2026-12-09.md L3）：
+                #     该门槛是**绝对阈值**，而应计与增速存在系统性负相关
+                #     （实测相关 −0.165，五分位单调：最低增速组 +0.78 → 最高组 −2.85），
+                #     命中组营收增速中位 36.9% vs 全池 11.0%（3.35 倍）。
+                #     ⇒ 它惩罚的不是「盈余质量差」，而是「在扩张」：
+                #       应收账款/存货随收入同步扩张，本来就会把应计压负。
+                #   证据：中际旭创 accruals −12.40（营收增速 178%）被扣 1.5 分，
+                #     而其 ROE 43.92 / ROIC 33.71 / ROA 26.85 均为全池顶级。
+                #   保留标记的理由：该指标本身仍有信息量（新易盛 accruals −22.39
+                #     伴随 ocf_ni 0.129，是真实恶化），故只从「扣分判据」降级为
+                #     「复核提示判据」，进 rating_policy 的复核标签，不参与打分。
                 quality_cash_flags.append("accruals<-10")
             # ══ 2026-11-24 P0-1：ROE 绝对下限护栏 ══
             # 实证（docs/潜在问题全面梳理_2026-11-24.md P0-1）：quality 是池内分位，
@@ -5683,6 +5704,9 @@ def main():
             #   lowbase_growth_cap（禁在 enhance 用 quality_cash_flags 反推，避免口径漂移）。
             "q_ocf_ni": _ocfni_lb,
             "q_accruals": _accr_lb,
+            # v5.6（2026-12-09）：质量三组构成（z 均值 / 名义权重 / 实际贡献占比）。
+            #   仅供页面披露与审计，**不参与总分**，页面禁重算。
+            "q_groups": _quality_groups.get(code),
             # 2026-11-29 P1-c / 2026-11-30 P0-1：极端增长复核标记（只标记不扣分）
             #   P0-1 新增 growth_raw 入参 → 相对判据 extreme_growth_gap 覆盖
             #   50%~1000% 中度失真空档（单点增速/CAGR≥3 倍）。判据唯一实现在
@@ -5794,6 +5818,12 @@ def main():
                   f" + AI + sector-momentum[evidence], "
                   f"prior-pending (全市场回测先验, 池内 IC 积累中))"),
         "pool_size": raw.get("pool_size") or len(stocks),
+        # ══ 2026-12-09 v5.6：质量口径标识（唯一来源 fund_split.QUALITY_CALIBER）══
+        #   为什么单独一个字段而不改 factor_weights.json 的 version：
+        #   本次**权重向量逐字节未变**（老大裁决「现金含量仅提示，不改权重」），
+        #   改 version 会让权重指纹锁误判成权重变更。此字段让页面能准确区分
+        #   「权重没动、但 score_quality 口径变了」，并据此出跨版本禁比公告。
+        "quality_caliber": _quality_caliber,
         # v4.1（P1-2）：把选池口径**原样透传**到 scored。
         #   原先 fetch 写进 top500_all_a.json 的 pool_rules 在 step2 被丢弃，
         #   导致下游只能靠「池内市值中位 <60亿」去猜母体归属（v4.1 分层抽样后

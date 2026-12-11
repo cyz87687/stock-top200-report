@@ -36,6 +36,21 @@ _data_date = str(data.get("date") or datetime.now().strftime('%Y-%m-%d'))[:10]
 out = sys.argv[2] if len(sys.argv) > 2 else f"top200_report_{_data_date}.html"
 
 results = data["results"]
+# ══ 2026-12-10 方案 C：盈利高位披露（老大裁决「做方案 C」）══
+#   判据唯一实现在 peak_cycle_flag.py，此处只调用并注入展示字段 `peak_cycle`。
+#   ⚠️ 零分数变更：本段绝不写 score_* / total，也不改 q_groups / quality_caliber；
+#      离线 IC 检验未过门槛（gmcv t=+0.55 / peak t=−0.79 / both t=−1.36），
+#      因此只提示、不打分、不进 IC 面板与回测。
+try:
+    import peak_cycle_flag as _pcf
+    _pc_flags = _pcf.compute_flags([r.get("code") for r in results], _data_date)
+    for _r in results:
+        _pf = _pc_flags.get(_r.get("code"))
+        if _pf:
+            _r["peak_cycle"] = _pf
+except Exception as _pce:
+    _pc_flags = {}
+    print(f"⚠️ 盈利高位披露现算失败（展示降级、不影响分数）: {_pce!r}")
 # ══ 2026-11-30 P1-1：读取 apply_sector 落盘的全池复核阈值并注入每行 ══
 #   判据唯一实现在 rating_policy.review_reasons；此处只注入上下文，禁在页面重算分位。
 #   旧 scored 无 review_policy 字段 → 不注入，review_reasons 自动回退固定 6.0。
@@ -6631,6 +6646,8 @@ _review_card_html = f'''
              置顶首页是「披露不可迁」铁律的要求：禁称经验证 alpha / 先验权重 / 缺口横幅必须留主页。 -->
         <div style="margin:8px 0 2px;padding:9px 12px;background:#1a1408;border-left:3px solid #d97706;border-radius:6px;font-size:11.5px;color:#fcd34d;line-height:1.75;">
             <b>⚠️ 评分口径 {html_mod.escape(str(_SCORER_VER).split(' (')[0])} —— 本页分数与旧版本不可比</b><br>
+            <b>v5.6 质量口径（2026-12-09）</b>：<b>权重未变，但 score_quality 数值口径变了</b> —— 组内合成由「原始量纲缩尾后均值」改为<b>逐子因子截面 rank→正态分位（clip ±3）后组内等权</b>；<b>`ocfg`（每股经营现金流同比增速）移出质量组</b>（语义错位 + 与成长维重复计价）；<b>`accruals&lt;−10` 由扣 1.5 分降级为只标记</b>（该绝对阈值对高增长系统性惩罚）；<b>现金含量只提示不扣分</b>。<b>total 跨 v5.5/v5.6 禁比。</b>详见上方绿色公告。<br>
+            <b>v5.6.1（2026-12-10，方案 C）</b>：新增<b>「⚠️ 盈利处历史高位」提示徽标</b>（毛利率历史 CV &gt; 0.25 且当前 PIT ROE / 历史同报告期峰值 &gt; 1.5），展示三个数字但不参与任何打分。<b>权重与 total 计算内核均未变</b>；离线 h=20 IC 检验未过门槛（gmcv t=+0.55 / peak t=−0.79 / 组合 t=−1.36），故只提示、禁据此调仓。<br>
             <b>v5.5（2026-12-08，L2b）</b>：<b>真实权重变更</b> —— 市值大类由合并取高拆为两个独立生效维：score_size 10%（全市场行业中性纯小市值，不装成长门槛）+ score_dominant 10%（真实申万二级同业组 + 样本信度收缩 C 口径），旧 score_size_comb 归零仅留痕；生效维 7→8、Σ=1.00。<b>total 跨 v5.4/v5.5 禁比。</b><br>
             <b>v5.4（2026-11-30）</b>：四项边界修复（<b>均只改复核披露/口径，不改 total 计算内核</b>）——① 极端增速新增<b>相对判据</b>（单点增速/CAGR≥3 倍且单点落 50%~1000%）修补中度失真空档；② 轻微负增长（g_q∈[-1%,0)）估值维<b>不重复降权</b>（成长维已分档封顶）；③ 质量红旗改<b>全池分位</b>（后 25%，避开 0 分堆积）+ 极端标记并入「需复核」；④ scored 落盘 g_q 原始字段。<b>权重向量逐字节未变（Σ=1.0，7 生效维），total 跨版本禁比。</b><br>
             <b>v5.2</b>：① 单季扣非同比为负（g_q&lt;0）→ 成长分最终硬上限 4.0；② 增速恶化票估值维由硬钉 6.0 改<b>软降权</b> ep=max(6.0, ep_raw−2.0)（本季亏损仍硬封顶）；③ 组合申万二级行业上限 3→2。<b>权重向量未变（Σ=1.0，7 生效维），但总分口径变了 → total 跨 v5.1/v5.2 禁比。</b><br>
@@ -9599,6 +9616,118 @@ for idx, r in enumerate(top20):
         _ql_txt = f"{_ql_s:.2f}" if isinstance(_ql_s, (int, float)) else "—"
         _ql_missing = ("" if isinstance(_ql_s, (int, float))
                        else '<br><span style="color:#f59e0b;">本股质量维无数据，已从总分分母剔除</span>')
+        # ── v5.6（2026-12-09 老大裁决「按建议修改」→ 建议 3）：质量分构成披露 ──
+        #   目的：让 9.63 这类分数可被审计，先解决「看不懂为什么」。
+        #   数据来自 stepped 落盘的 r["q_groups"]（fund_split 用同一份截面 z 算出），
+        #   ⚠️ 页面**禁重算**——重算必然与实际打分口径漂移，且历史产物无法审计。
+        #   三条徽标（老大明确：现金含量只提示，不改权重 → 三者全部只读展示）：
+        #     · 现金含量 < 15%  → 「利润未收现（仅提示）」
+        #     · accruals < −10 → 「应计偏高（仅供参考）」
+        #     · 质量 ≥ 8 且现金含量 < 30% → 「质量口径复核」
+        _qg = r.get("q_groups") if isinstance(r.get("q_groups"), dict) else None
+        _qg_rows_html, _qg_badge = "", ""
+        if _qg and isinstance(_qg.get("groups"), dict):
+            _gw = _qg.get("weights") or {}
+            _gg = _qg.get("groups") or {}
+            _gc = _qg.get("contrib") if isinstance(_qg.get("contrib"), dict) else {}
+            _gname = {"资本回报": "资本回报", "现金流与盈余质量": "现金流质量",
+                      "稳健与风控": "稳健风控"}
+            _gsub = {"资本回报": "ROE/ROIC/ROA",
+                     "现金流与盈余质量": "OCF÷净利 · 营收现金比",
+                     "稳健与风控": "盈利/毛利波动 · 负债率 · 商誉"}
+            _rows = []
+            # ⚠️ 2026-12-09 修正：初版这里展示「实际贡献占比 = w·z / Σ(w·z)」并标 ⚠偏离。
+            #   在 rank_z 下 z 可正可负，Σ(w·z) 会因正负相消而变小 → 占比失真，
+            #   且某股某维 z≈0（该股这维正好处于池内中位、不影响分数）是**正常**的，
+            #   不是缺陷。实测新易盛三组被同时标「⚠偏离」= 纯噪声。
+            #   改为「表达力 = |w·z| / Σ|w·z|」：恒正、分母不为 0 相消、三组恒合计 100%，
+            #   含义明确 ——「本股的质量分有多少是由这一组驱动的」。
+            #   而「名义权重是否被兑现」属**全池统计性质**，不应由单只股票判断，
+            #   已上移到上方公告横幅里现算全池均值（见 _quality_caliber_banner）。
+            _abs_c = {}
+            for _gk0 in ("资本回报", "现金流与盈余质量", "稳健与风控"):
+                _z0 = _gg.get(_gk0)
+                _w0 = _gw.get(_gk0)
+                if isinstance(_z0, (int, float)) and isinstance(_w0, (int, float)):
+                    _abs_c[_gk0] = abs(_w0 * _z0)
+            _abs_sum = sum(_abs_c.values())
+            _has_power = _abs_sum > 1e-9
+            for _gk in ("资本回报", "现金流与盈余质量", "稳健与风控"):
+                _gz = _gg.get(_gk)
+                if not isinstance(_gz, (int, float)):
+                    continue
+                _gwt = _gw.get(_gk)
+                _gpw = (_abs_c.get(_gk, 0.0) / _abs_sum * 100.0) if _has_power else None
+                _gpw_txt = f"{_gpw:.0f}%" if isinstance(_gpw, (int, float)) else "—"
+                _rows.append(
+                    f'<div style="display:flex;justify-content:space-between;gap:6px;'
+                    f'font-size:10px;line-height:1.6;">'
+                    f'<span style="color:#cbd5e1;">{_gname[_gk]}'
+                    f'<span style="color:#94a3b8;">（{_gsub[_gk]}）</span></span>'
+                    f'<span style="white-space:nowrap;color:#e2e8f0;"><b>{_gz:+.2f}</b>'
+                    f'<span style="color:#94a3b8;"> z</span>'
+                    f'<span style="color:#94a3b8;">　名义{_gwt*100:.0f}%</span>'
+                    f'<span style="color:#f1f5f9;" title="表达力 = |权重×z| ÷ Σ|权重×z|：'
+                    f'本股质量分有多少由这一组驱动（恒合计 100%）">　驱动{_gpw_txt}</span></span>'
+                    f'</div>')
+            if _rows:
+                _qg_rows_html = (
+                    '<div style="margin-top:5px;padding-top:4px;border-top:1px dashed #334155;">'
+                    '<div style="font-size:9px;color:#94a3b8;margin-bottom:2px;">'
+                    '构成（子因子截面 rank→正态分位，组内等权）</div>'
+                    + "".join(_rows) + '</div>')
+        # 现金含量 = 经营现金流净额 ÷ 净利润 = ocf_ni（该字段本身就是 OCF/NI 倍数）
+        #   ⚠️ 初版误写成 100/ocf_ni，导致新易盛（ocf_ni=0.129，真实现金含量 12.9%）
+        #   被算成 775%、反而漏挂「利润未收现」徽标。此处必须 ×100，不是取倒数。
+        _ocfni_v = r.get("q_ocf_ni")
+        _cash_pct = None
+        if isinstance(_ocfni_v, (int, float)) and _ocfni_v == _ocfni_v:
+            _cash_pct = _ocfni_v * 100.0
+        _accr_v = r.get("q_accruals")
+        _badges = []
+        # 徽标样式：卡片底是深色 #0f172a → 用浅底深字，保证对比度
+        _qbs = ('display:inline-block;font-size:9px;line-height:1.3;padding:2px 5px;'
+                'border-radius:4px;cursor:help;white-space:nowrap;')
+        if isinstance(_cash_pct, (int, float)) and _cash_pct < 15.0:
+            _badges.append(
+                f'<span style="{_qbs}background:#fef3c7;color:#92400e;border:1px solid #fbbf24;" '
+                f'title="经营现金流净额仅为净利润的 {_cash_pct:.1f}%（OCF/NI={_ocfni_v:.3f}）。'
+                f'按老大 2026-12-09 裁决：此项仅作提示，不扣分、不影响总分与权重。">'
+                f'💰 利润未收现 {_cash_pct:.1f}%（仅提示）</span>')
+        if isinstance(_accr_v, (int, float)) and _accr_v == _accr_v and _accr_v < -10:
+            _badges.append(
+                f'<span style="{_qbs}background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;" '
+                f'title="应计利润 {_accr_v:.2f}%（总资产口径）。'
+                f'绝对阈值 −10% 与营收增速存在系统性负相关（实测相关 −0.165），'
+                f'高增长公司天然容易被命中，故 v5.6 起只提示不扣分。">'
+                f'📐 应计偏高 {_accr_v:.1f}%（仅供参考）</span>')
+        if isinstance(_ql_s, (int, float)) and _ql_s >= 8.0 \
+                and isinstance(_cash_pct, (int, float)) and _cash_pct < 30.0:
+            _badges.append(
+                f'<span style="{_qbs}background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;" '
+                f'title="质量分 {_ql_s:.2f} 处于高位，但现金含量仅 {_cash_pct:.1f}%'
+                f'（OCF/NI={_ocfni_v:.3f}）。分数与现金兑现存在张力，建议人工复核。">'
+                f'🔍 质量口径复核</span>')
+        # ── 方案 C（2026-12-10）：盈利处历史高位，仅提示 ──
+        #   判据由 peak_cycle_flag 现算，页面只渲染、不重算；命中三数字全展示，
+        #   便于判断「当前高 ROE 是周期顶部还是真实成长」。
+        _pcf_row = r.get("peak_cycle") if isinstance(r.get("peak_cycle"), dict) else None
+        if _pcf_row and _pcf_row.get("hit"):
+            _pr = _pcf_row.get("peak_ratio")
+            _cv = _pcf_row.get("gm_cv")
+            _cr = _pcf_row.get("cur_roe")
+            _mr = _pcf_row.get("peak_roe")
+            _badges.append(
+                f'<span style="{_qbs}background:#fce7f3;color:#9d174d;border:1px solid #f472b6;" '
+                f'title="当前 PIT ROE {_cr:.2f}% ÷ 历史同报告期最高 {_mr:.2f}% = {_pr:.2f}x；'
+                f'毛利率历史变异系数 {_cv:.3f}（阈值 {_pcf.GM_CV_MIN} 判为强周期）。'
+                f'高 ROE 可能来自涨价周期顶部、不可外推，建议人工核对量价与产能。'
+                f'按老大 2026-12-10 裁决：此项仅提示，不扣分、不影响总分与权重，'
+                f'离线 IC 检验亦未过门槛。">'
+                f'⚠️ 盈利处历史高位 {_pr:.2f}x（仅提示）</span>')
+        if _badges:
+            _qg_badge = ('<div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:3px;">'
+                         + "".join(_badges) + '</div>')
         _quality_card_html = (f'<div class="dim-card">'
                               f'<div class="dim-title">🏛 质量 ({_ql_txt}/10)'
                               f'<span style="font-size:9px;color:#64748b;">　池内分位</span></div>'
@@ -9607,7 +9736,8 @@ for idx, r in enumerate(top20):
                               f'ROE/ROIC/ROA · 现金流质量(应计/营收现金比) · 盈利波动 · 低杠杆 · 低商誉'
                               f'（{_DIM_W.get("score_quality", 0)*100:.1f}% 权重）{_ql_missing}<br>'
                               f'<span style="font-size:9px;color:#64748b;">池内 rank×10：0=本池质量排最后，'
-                              f'5=中位，10=本池最好 —— 是<b>相对排名</b>，非绝对水平</span></div>'
+                              f'5=中位，10=本池最好 —— 是<b>相对排名</b>，非绝对水平</span>'
+                              f'{_qg_rows_html}{_qg_badge}</div>'
                               f'</div>')
         # ---- v4.13-size2d（老大指令③）：一行 4 卡之「市值双维」----
         #   A 小盘成长溢价 score_size_growth(0.20)：行业内市值分 × 成长门限 w_mc（**仅非龙头**）
@@ -11035,7 +11165,6 @@ try:
         _gate_txt = ("准入裁决结果文件不可读 → 未能现读门禁状态；"
                      "本轮权重仍属产品裁决，非 IC 背书。")
     if _wv_ver.startswith("v5.5"):
-        # 缺失占比现算（禁写死会变的数字）
         _n_sz_miss = sum(1 for r in results if r.get("score_size") is None)
         _sz_miss_pct = (100.0 * _n_sz_miss / max(1, len(results)))
         _weight_ver_banner = (
@@ -11065,6 +11194,224 @@ try:
 except Exception as _wve:
     _weight_ver_banner = ""
     print(f"⚠️ 权重版本公告渲染失败: {_wve!r}")
+
+# ⑤c 质量口径变更公告（v5.6 / 2026-12-09 老大裁决「按建议修改」）
+#   为什么与上面的「权重版本公告」分开：本次**权重向量逐字节未变**（老大明确
+#   「现金含量 12.8% 仅做提示，不做权重修改」），但 score_quality 的**数值口径**
+#   变了 —— 若混在权重公告里会让人误以为动了权重。两件事必须分开说。
+_quality_caliber_banner = ""
+try:
+    _qc = data.get("quality_caliber") or {}
+    if _qc and _qc.get("version"):
+        # 现算受影响规模（禁写死会变的数字）
+        _n_q_has = sum(1 for r in results
+                       if isinstance(r.get("score_quality"), (int, float)))
+        _n_accr_flag = 0
+        _n_cash_low = 0
+        _n_conflict = 0
+        for r in results:
+            _fl = r.get("quality_cash_flags") or []
+            if isinstance(_fl, (list, tuple)) and "accruals<-10" in _fl:
+                _n_accr_flag += 1
+            _o = r.get("q_ocf_ni")
+            # 现金含量 = OCF/NI × 100；< 15% ⇔ ocf_ni < 0.15
+            if isinstance(_o, (int, float)) and _o == _o and 0 < _o < 0.15:
+                _n_cash_low += 1
+                if isinstance(r.get("score_quality"), (int, float)) \
+                        and r["score_quality"] >= 8.0:
+                    _n_conflict += 1
+        _n_ocfg_has = sum(1 for r in results if isinstance(r.get("ocfg"), (int, float)))
+        # ── OCF/NI 与质量分的秩相关：**现算，禁写死** ────────────────────
+        #   v5.6 初版此处写死「改后 +0.62」，实测为 +0.6513 —— 差 0.03。
+        #   写死会变的值是硬伤（每次重跑数字都可能不同），故改为现算。
+        #   意义：该相关系数衡量「现金流质量到底有没有进入质量分」。
+        #   旧口径下为 +0.27（OCF/NI 对质量分几乎无影响，质量分退化成 ROE 排名），
+        #   新口径下应显著抬升。
+        _rho_q_ocfni = None
+        _rho_n = 0
+        try:
+            _xs, _ys = [], []
+            for r in results:
+                _o2 = r.get("q_ocf_ni")
+                _q2 = r.get("score_quality")
+                if isinstance(_o2, (int, float)) and _o2 == _o2 \
+                        and isinstance(_q2, (int, float)) and _q2 == _q2:
+                    _xs.append(float(_o2))
+                    _ys.append(float(_q2))
+            if len(_xs) >= 30:
+                _rho_n = len(_xs)
+                def _rk(_a):
+                    _idx = sorted(range(len(_a)), key=lambda i: _a[i])
+                    _r = [0.0] * len(_a)
+                    _i = 0
+                    while _i < len(_a):
+                        _j = _i
+                        while _j + 1 < len(_a) and _a[_idx[_j + 1]] == _a[_idx[_i]]:
+                            _j += 1
+                        _avg = (_i + _j) / 2.0 + 1.0
+                        for _k in range(_i, _j + 1):
+                            _r[_idx[_k]] = _avg
+                        _i = _j + 1
+                    return _r
+                _rx, _ry = _rk(_xs), _rk(_ys)
+                _n2 = len(_rx)
+                _mx = sum(_rx) / _n2
+                _my = sum(_ry) / _n2
+                _sx = sum((v - _mx) ** 2 for v in _rx) ** 0.5
+                _sy = sum((v - _my) ** 2 for v in _ry) ** 0.5
+                if _sx > 1e-12 and _sy > 1e-12:
+                    _rho_q_ocfni = sum((_rx[i] - _mx) * (_ry[i] - _my)
+                                       for i in range(_n2)) / (_sx * _sy)
+        except Exception as _rhe:
+            _rho_q_ocfni = None
+            print(f"⚠️ OCF/NI 秩相关现算失败: {_rhe!r}")
+        # ── 名义权重兑现度：**全池统计**（单只股票判断不了这件事）──────────
+        #   口径：对每只有 q_groups 的股票，算三组的 |w·z| 表达力占比，
+        #   再对全池取均值。旧口径下该值应为 资本回报≈+106% / 现金流≈+2.4%
+        #   / 稳健≈−9%（严重失衡）；rank_z 下应接近名义 40/40/20。
+        _wp_acc = {"资本回报": [], "现金流与盈余质量": [], "稳健与风控": []}
+        _wp_signed = {"资本回报": [], "现金流与盈余质量": [], "稳健与风控": []}
+        for r in results:
+            _q1 = r.get("q_groups")
+            if not isinstance(_q1, dict):
+                continue
+            _g1 = _q1.get("groups") or {}
+            _w1 = _q1.get("weights") or {}
+            _ab, _sg = {}, {}
+            _ok = True
+            for _k1 in _wp_acc:
+                _z1 = _g1.get(_k1)
+                _wt1 = _w1.get(_k1)
+                if not isinstance(_z1, (int, float)) or not isinstance(_wt1, (int, float)):
+                    _ok = False
+                    break
+                _ab[_k1] = abs(_wt1 * _z1)
+                _sg[_k1] = _wt1 * _z1
+            if not _ok:
+                continue
+            _s1 = sum(_ab.values())
+            _s2 = sum(_sg.values())
+            if _s1 <= 1e-9:
+                continue
+            for _k1 in _wp_acc:
+                _wp_acc[_k1].append(_ab[_k1] / _s1)
+                if abs(_s2) > 1e-9:
+                    _wp_signed[_k1].append(_sg[_k1] / _s2)
+        if _wp_acc["资本回报"]:
+            _wp_power = " / ".join(
+                f"{_kk} {sum(_vv)/len(_vv)*100:.1f}%"
+                for _kk, _vv in _wp_acc.items() if _vv)
+            _wp_signed_txt = " / ".join(
+                f"{_kk} {sum(_vv)/len(_vv)*100:+.1f}%"
+                for _kk, _vv in _wp_signed.items() if _vv)
+            _wp_n = len(_wp_acc["资本回报"])
+            _wp_txt = (f'<b>名义权重兑现度（全池 n={_wp_n} 现算）</b>：'
+                       f'表达力均值 {_wp_power}（名义 40/40/20）；'
+                       f'带符号贡献占比均值 {_wp_signed_txt}'
+                       f'（该项正负相消、单只不稳定，仅作全池参考）。'
+                       f'旧口径实测为 资本回报 +106.5% / 现金流 +2.4% / 稳健 −9.0% —'
+                       f' 现金流那 0.4 名义权重几乎没兑现，这正是本次改造要修的病。<br>')
+        else:
+            _wp_txt = ""
+        _quality_caliber_banner = (
+            '<div style="margin:14px 0;padding:10px 14px;background:rgba(34,197,94,0.08);'
+            'border-left:3px solid #22c55e;border-radius:6px;font-size:11px;color:#86efac;'
+            'line-height:1.8;">'
+            f'🧪 <b>质量维口径变更公告（{html_mod.escape(str(_qc.get("version")))}）</b>'
+            '<b style="color:#fca5a5;">—— 权重未变，但 score_quality 数值口径已变，'
+            'total 与 v5.5 及以前禁比。</b><br>'
+            '① <b>组内合成</b>：由「原始量纲 1%/99% 缩尾后取组内均值」改为'
+            '<b>「逐子因子截面 rank → 正态分位 → clip ±3，再组内等权」</b>。'
+            '原因是原口径下三组量级悬殊（资本回报 10~44 百分数 / 现金流 0.04~2 倍数 / '
+            '稳健 −100~0 百分数），名义权重 0.40/0.40/0.20 而实测平均实际贡献为 '
+            '<b>+106.5% / +2.4% / −9.0%</b> —— 现金流那 0.4 几乎没兑现，'
+            f'质量分实质退化成「ROE 排名」。'
+            + (f'OCF/NI 与质量分秩相关：旧口径 +0.27 → 改后 {_rho_q_ocfni:+.4f}'
+               f'（全池 n={_rho_n} 现算）'
+               if isinstance(_rho_q_ocfni, (int, float))
+               else 'OCF/NI 与质量分秩相关：旧口径仅 +0.27，改后数值见 scored 产物')
+            + '。<br>'
+            '② <b>`ocfg` 移出质量组</b>：其定义为「每股经营现金流的同比<b>增速</b>」，'
+            '被误放进「现金流质量<b>水平</b>」组。全池量纲 −19316%~+21608%，'
+            '比同组 OCF/NI（倍数）高 3~4 个数量级；且增速已在成长维单独计价 → '
+            '属重复计价。现仅在 QUAL_SUBS 留痕、不参与合成分。<br>'
+            '③ <b>应计门槛 <code>accruals &lt; −10</code> 由扣 1.5 分降级为只标记</b>：该绝对阈值与营收增速'
+            '存在系统性负相关（实测 −0.165，五分位单调，命中组增速中位 36.9% vs 全池 11.0%），'
+            '惩罚的其实是「在扩张」而非「盈余质量差」。'
+            f'本池命中 <b>{_n_accr_flag}</b> 只，现全部只进复核标签、不扣分。<br>'
+            f'{_wp_txt}'
+            '④ <b>现金含量只提示不扣分</b>（老大 2026-12-09 裁决）：'
+            f'OCF/NI &lt; 0.15（即现金含量 &lt; 15%）的 <b>{_n_cash_low}</b> 只会在个股卡'
+            f'挂「💰 利润未收现（仅提示）」徽标，其中质量分同时 ≥ 8 的 <b>{_n_conflict}</b> 只'
+            '另挂「🔍 质量口径复核」。<b>权重、总分计算内核均未因此项改动。</b><br>'
+            f'⑤ <b>披露</b>：个股质量卡新增三组构成展开（z 均值 / 名义权重 / '
+            f'<span title="表达力 = |权重×z| ÷ Σ|权重×z|，三组恒合计 100%，'
+            f'表示本股质量分由哪一组驱动">驱动占比</span>）。'
+            f'`ocfg` 覆盖率 {_n_ocfg_has}/{len(results)}，'
+            f'质量分有效 {_n_q_has}/{len(results)}。'
+            f'<span style="color:#fca5a5;">注</span>：某股某组 z≈0（该股在这维处于池内中位、'
+            f'不影响分数）属正常，不代表指标失效。<br>'
+            '<b>未走冻结前瞻 OOS 的如实声明</b>：本次切换经产品裁决执行，'
+            '预注册表 QN-01 的验收条款③（须通过冻结前瞻 OOS 才可切换默认）<b>未满足</b>，'
+            '已在 research_preregistry 的 production_without_oos 中持续披露；'
+            '切换后开启 6 个月前瞻记录，若质量维 IC 恶化或符号翻转即回退。'
+            '</div>')
+except Exception as _qce:
+    _quality_caliber_banner = ""
+    print(f"⚠️ 质量口径公告渲染失败: {_qce!r}")
+
+# ⑦ 方案 C：盈利高位披露横幅（2026-12-10 老大裁决「做方案 C」）—— 零分数变更
+#   唯一判据在 peak_cycle_flag.py；本横幅只做披露，全部数字现算，禁写死命中数。
+_peak_cycle_banner = ""
+try:
+    if _pc_flags:
+        _pc_hit = _pcf.hits(_pc_flags)
+        _pc_hit_n = len(_pc_hit)
+        _pc_strong_n = sum(1 for _c, _f in _pc_hit if (_f.get("peak_ratio") or 0) > 3.0)
+        _pc_name = {r.get("code"): r.get("name") for r in results}
+        _pc_top_txt = "、".join(
+            f"{html_mod.escape(str(_pc_name.get(_c, _c)))} {_f['peak_ratio']:.1f}x"
+            for _c, _f in _pc_hit[:8]
+        )
+
+        def _pc_fmt_ex(_c, _f):
+            _rr, _vv = _f.get("peak_ratio"), _f.get("gm_cv")
+            _rrt = f"{_rr:.2f}x" if isinstance(_rr, (int, float)) else "—"
+            _vvt = f"{_vv:.3f}" if isinstance(_vv, (int, float)) else "—"
+            return (f"{html_mod.escape(str(_pc_name.get(_c, _c)))} "
+                    f"峰位比 {_rrt} / 毛利率CV {_vvt}")
+
+        _pc_examples = []
+        for _want in ("000833", "300308"):   # 粤桂（周期跃升） vs 旭创（连续爬坡）
+            for _c, _f in _pc_flags.items():
+                if _want in str(_c):
+                    _pc_examples.append(_pc_fmt_ex(_c, _f))
+                    break
+        _pc_ex_txt = "；".join(_pc_examples)
+        _peak_cycle_banner = (
+            '<div style="margin:14px 0;padding:10px 14px;background:rgba(236,72,153,0.07);'
+            'border-left:3px solid #ec4899;border-radius:6px;font-size:11px;color:#f9a8d4;'
+            'line-height:1.8;">'
+            '🔔 <b>盈利高位提示（方案 C · 2026-12-10 裁决）—— 只提示、不改分</b><br>'
+            f'判据（<code>peak_cycle_flag.py</code> 唯一实现）：'
+            f'年报毛利率变异系数 &gt; <b>{_pcf.GM_CV_MIN}</b>（强周期/价格驱动）'
+            f'且 当前 PIT ROE ÷ 历史同报告期最高 ROE（排除当期） &gt; '
+            f'<b>{_pcf.PEAK_RATIO_MIN}</b>。'
+            f'本池命中 <b>{_pc_hit_n}/{len(results)}</b> 只，'
+            f'其中峰位比 &gt; 3x 的 <b>{_pc_strong_n}</b> 只；'
+            f'峰位比最高：{_pc_top_txt}。<br>'
+            '个股质量卡显示三数字（当前 ROE / 历史同报告期峰值 / 峰位比）与毛利率 CV，'
+            '供人工判断高 ROE 属「周期顶部」还是「需求驱动的真实成长」——'
+            f'本池对照：{_pc_ex_txt}（周期跃升命中 / 连续爬坡不命中）。<br>'
+            f'<b>⚠️ 该判据{html_mod.escape(_pcf.OFFLINE_IC_NOTE)}。'
+            '因此不进 score_quality、不进总分、不进权重、不进 IC 面板与回测，'
+            '亦不得据此直接调仓。</b><br>'
+            '<b>复算路径</b>：该项在报告层现算、<b>不落盘 scored</b>（以保持零分数变更）；'
+            '全池命中名单可用 <code>peak_cycle_flag.compute_flags(codes, date)</code> 复算。'
+            '</div>')
+except Exception as _pce2:
+    _peak_cycle_banner = ""
+    print(f"⚠️ 盈利高位公告渲染失败（展示降级、不影响分数）: {_pce2!r}")
 
 # ⑥ Top50 行业集中度 + 约束视图（P1-5，主页披露）
 _conc_disclose = ""
@@ -11113,6 +11460,8 @@ except Exception:
 html_parts.append(_ps_banner + _panel_disclose + _cs_disclose
                   + _kl_disclose + _bt_disclose + _es_disclose
                   + _weight_ver_banner
+                  + _quality_caliber_banner
+                  + _peak_cycle_banner
                   + _ic_stale_banner + _dom_flag_disclose + _conc_disclose)
 
 html_parts.append('''

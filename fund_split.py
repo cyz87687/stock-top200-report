@@ -55,14 +55,60 @@ IND_OPT = {
 QUAL_SUBS = ["roe", "roic", "roa", "ocf_ni", "sales_cash", "accruals", "ocfg",
              "profit_vol", "gm_vol", "debt", "gw"]
 GROW_SUBS = ["npg", "cagr3", "revg", "qoq", "accel"]
+# ══ 2026-12-09 v5.6（老大裁决「按建议修改，现金含量仅做提示不改权重」）══
+#   M1  `ocfg` 移出「现金流与盈余质量」组。
+#   根因（reports/quality_dim_diagnosis_2026-12-09.md L1）：sub_factors_pit 里
+#     `out["ocfg"]` 是**每股经营现金流的同比增速**（`(now/prev-1)*100`），
+#     却被当作「现金流质量水平」放进水平组。全池量纲 [-19316%, +21608%]，
+#     winsor 后仍 [-1351%, +1763%]，比同组 ocf_ni（倍数 0.0x~2.x）、
+#     sales_cash（倍数）高 3~4 个数量级 → 组内均值被单项吞掉。
+#     实测单项对 q_raw 贡献：粤桂 +34.30 / 中际旭创 +9.62，一项造成 24.7 分差，
+#     直接导致「粤桂 9.40 > 旭创 7.73」这一倒挂。
+#   ⚠️ 且增速语义已在 score_growth 单独计价 → 留在质量组构成**重复计价**。
+#   留痕：`ocfg` 仍保留在 QUAL_SUBS（子因子字段继续计算并落盘，供审计/披露），
+#     只是不参与 Q_GROUPS 的合成分。禁止把它删出 QUAL_SUBS —— 会破坏
+#     上游 `q_ocfg` 字段与 audit_round21/22、audit_v51_recalc 等历史审计口径。
 Q_GROUPS = {"资本回报": ["roe", "roic", "roa"],
-            "现金流与盈余质量": ["ocf_ni", "sales_cash", "accruals", "ocfg"],
+            "现金流与盈余质量": ["ocf_ni", "sales_cash"],
             "稳健与风控": ["profit_vol", "gm_vol", "debt", "gw"]}
 # 2026-11-24 P0-1：质量组内权重显式化（原三组等权 → ROE/现金流 0.4、风控 0.2）。
 #   根因：原等权把资本回报组的 ROE 极端值「洗」进现金流/风控两组，实测
 #   郑州煤电 ROE −65.86% 仍拿 quality 9.82。提高资本回报与现金流组的表达力，
 #   配合下方 winsor_bounds 的 1%~99% 截面截断，避免单因子极值主导。
+# ⚠️ 2026-12-09 v5.6：权重**不变**（老大明确裁决「现金含量 12.8% 仅做提示，
+#   不做权重修改」）。但组内合成方式改为 rank_z（见 QUAL_COMPOSE），
+#   因为原「原始量纲取组内均值 + clip」会重演同一个量纲病（见该常量注释）。
 Q_G_W = {"资本回报": 0.4, "现金流与盈余质量": 0.4, "稳健与风控": 0.2}
+# ══ 质量组内合成内核（唯一实现来源，禁止各处硬编码）══
+#   "rank_z"      : 逐子因子截面 rank → 正态分位（Acklam _ndtri）→ clip ±3，再组内均值
+#   "winsor_clip" : 历史口径——原始量纲 winsor 1%/99% 后组内均值（v5.5 及以前）
+#   为什么必须换（reports/quality_new_top20_2026-12-08.md 三）：
+#     保留的三组量级依旧悬殊——资本回报 10~44（百分数）、现金流 0.04~2（倍数）、
+#     稳健 −100~0（百分数）。名义权重 0.40/0.40/0.20，实测**平均实际贡献**为
+#     资本回报 +106.5% / 现金流 +2.4% / 稳健 −9.0% → 现金流那 0.4 几乎没生效，
+#     质量分实质退化成「ROE 排名」（ocf_ni 与质量分秩相关仅 +0.2689）。
+#     换 rank_z 后 ocf_ni 秩相关 0.27→0.62、sales_cash 0.53→0.83。
+#   副作用（已披露）：debt 秩相关 0.44→0.20（rank_z 压缩杠杆极端分布）。
+QUAL_COMPOSE = "rank_z"
+# 质量口径标识（唯一来源）：落进 scored 的 `quality_caliber`，页面据此出公告。
+#   为什么单独设一个口径标识而不升 factor_weights.json 的 version：
+#   本次**权重向量逐字节未变**（老大明确「不做权重修改」），改 version 会让
+#   权重指纹锁误判为权重变更，且 verify_weights_round36 的八处一致性检查
+#   会与真实权重变更混淆。用独立口径字段可让「权重未变、口径变了」这件事
+#   在产物上可分辨、可跨版本禁比。
+QUALITY_CALIBER = {
+    "version": "q-v2-rankz-2026-12-09",
+    "compose": "rank_z",
+    "groups": {g: list(m) for g, m in Q_GROUPS.items()},
+    "group_weights": dict(Q_G_W),
+    "ocfg_excluded": True,
+    "accruals_penalty_removed": True,
+    "weights_unchanged": True,
+    "note": ("质量三组组内合成由「原始量纲 winsor + 均值」改为「逐子因子截面 rank→正态分位、"
+             "clip±3 后组内等权」；`ocfg`（每股经营现金流同比增速）移出水平组；"
+             "`accruals<-10` 由扣 1.5 分降级为只标记。⚠️ 权重向量未变（score_quality 仍 0.15），"
+             "但 total 与 v5.5 及以前禁比。"),
+}
 G_GROUPS = {"历史增速": ["npg", "cagr3", "revg"], "边际改善": ["qoq", "accel"]}
 G_W = {"历史增速": 0.6, "边际改善": 0.4}
 
@@ -485,7 +531,37 @@ def score_rows(rows, as_of, em=None, min_present=5, pit_mode="auto"):
 
     q_bounds = winsor_bounds([s for s in sub_q_by_row if s], QUAL_SUBS)
     g_bounds = winsor_bounds([s for s in sub_g_by_row if s], GROW_SUBS)
-    q_raw = [family_scores(s, q_bounds)[0] if s else None for s in sub_q_by_row]
+    # ── 质量维：按 QUAL_COMPOSE 选择组内合成内核 ──────────────────────────
+    #   v5.6（2026-12-09 老大裁决）：默认 rank_z。
+    #   ⚠️ 两处口径差异只影响 score_quality，score_growth 一律沿用 winsor_clip
+    #      （成长组 npg/cagr3/revg/qoq/accel 同为百分数，量纲本就一致，无此病；
+    #       擅自改动会让 score_growth 变化，属未获裁决的越界变更）。
+    if QUAL_COMPOSE == "rank_z":
+        # 懒导入：quality_normalize 在模块级 import fund_split，
+        # 此处已进入函数调用期，fund_split 已完成加载，无循环导入风险。
+        import quality_normalize as _qn
+        _Zq = {m: _qn.standardize_column([s.get(m) for s in sub_q_by_row], "rank_z")
+               for m in QUAL_SUBS}
+        _q_groups_raw = []
+        for i, s in enumerate(sub_q_by_row):
+            if not s:
+                _q_groups_raw.append(None)
+                continue
+            # 组内等权均值（z 量纲）；缺组返回 None，由 _fam 剔分母
+            _q_groups_raw.append({
+                g: (sum(_Zq[m][i][0] for m in mem if _Zq[m][i][1])
+                    / len([m for m in mem if _Zq[m][i][1]]))
+                if any(_Zq[m][i][1] for m in mem) else None
+                for g, mem in Q_GROUPS.items()})
+        q_raw = [_qn._fam(_Zq, i, Q_GROUPS, Q_G_W)
+                 for i in range(len(sub_q_by_row))]
+        # 空子因子 dict（无 PIT 财务）必须记缺失，不能被 _fam 当成「全缺」返回 None
+        # 的等同物误判 —— 显式对齐历史上 `if s else None` 的语义。
+        q_raw = [v if sub_q_by_row[i] else None for i, v in enumerate(q_raw)]
+    else:
+        q_raw = [family_scores(s, q_bounds)[0] if s else None
+                 for s in sub_q_by_row]
+        _q_groups_raw = [None] * len(sub_q_by_row)
     g_raw = [family_scores(s, g_bounds)[1] if s else None for s in sub_g_by_row]
 
     # 截面内分位 → 0-10（idx_map 恒等：行序未变）
@@ -496,5 +572,27 @@ def score_rows(rows, as_of, em=None, min_present=5, pit_mode="auto"):
         rp = rank_pct([raw[i] for i in present])
         for k, i in enumerate(present):
             rows[i][field] = round(rp[k] * 10.0, 2)
+
+    # ── 质量分构成披露（v5.6 新增，与上面同一份 _Zq，禁页面重算）──────────
+    #   老大 2026-12-09 裁决「按建议修改」含建议 3：让 9.63 这类分数可被审计。
+    #   落盘三组的 z 均值 + 名义权重 + 实际贡献占比。
+    #   ⚠️ 贡献占比 = w_g·z_g / Σ(w·z)，z 量纲下才有「名义权重 = 实际权重」的
+    #     可比性；这正是本维度此前失真的根源，所以必须暴露它而非只露分数。
+    for i, r in enumerate(rows):
+        gm = _q_groups_raw[i] if i < len(_q_groups_raw) else None
+        if not gm:
+            r["q_groups"] = None
+            continue
+        _num = {g: Q_G_W.get(g, 1.0) * v for g, v in gm.items() if _is_num(v)}
+        _den = sum(_num.values())
+        r["q_groups"] = {
+            "compose": QUAL_COMPOSE,
+            "weights": dict(Q_G_W),
+            "groups": {g: (round(v, 4) if _is_num(v) else None)
+                       for g, v in gm.items()},
+            # 仅当分子之和非零时有意义（正负相消时分母贴近 0，占比会爆）
+            "contrib": ({g: round(v / _den, 4) for g, v in _num.items()}
+                        if abs(_den) > 1e-9 else None),
+        }
     return (sum(1 for v in q_raw if _is_num(v)),
             sum(1 for v in g_raw if _is_num(v)))
