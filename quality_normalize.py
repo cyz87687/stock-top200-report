@@ -137,7 +137,10 @@ def family_scores_matrix(subs_list, method="rank_z"):
     subs_list: [dict] 每行一个子因子字典；返回 (q_raw, g_raw)。
     """
     names = list(dict.fromkeys(list(QUAL_SUBS) + list(GROW_SUBS)))
-    Z = {m: standardize_column([s.get(m) for s in subs_list], method)
+    # ⚠️ 2026-12-14 P0：`subs_list` 可能含 None（无 PIT 财务的行）。
+    #   原实现 `s.get(m)` 直接命中 None → AttributeError，会把整族打成缺失。
+    #   与 fund_split.score_rows rank_z 分支同源缺陷，两处必须同时兜底。
+    Z = {m: standardize_column([(s or {}).get(m) for s in subs_list], method)
          for m in names}
     q = [_fam(Z, i, Q_GROUPS) for i in range(len(subs_list))]
     g = [_fam(Z, i, G_GROUPS, G_W) for i in range(len(subs_list))]
@@ -173,9 +176,10 @@ def score_rows_normalized(rows, as_of, em=None, method="rank_z",
         subs_g.append(sg)
         idx_map.append(len(idx_map))
     # 质量与成长用不同报告期 → 分别做截面标准化
-    Zq = {m: standardize_column([s.get(m) for s in subs_q], method)
+    # ⚠️ 2026-12-14 P0：统一 `(s or {})` 兜底，防未来改动把 subs_q/subs_g 写成 None。
+    Zq = {m: standardize_column([(s or {}).get(m) for s in subs_q], method)
           for m in QUAL_SUBS}
-    Zg = {m: standardize_column([s.get(m) for s in subs_g], method)
+    Zg = {m: standardize_column([(s or {}).get(m) for s in subs_g], method)
           for m in GROW_SUBS}
     q_raw = [_fam(Zq, i, Q_GROUPS) for i in range(len(rows))]
     g_raw = [_fam(Zg, i, G_GROUPS, G_W) for i in range(len(rows))]

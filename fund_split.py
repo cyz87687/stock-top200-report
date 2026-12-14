@@ -540,7 +540,16 @@ def score_rows(rows, as_of, em=None, min_present=5, pit_mode="auto"):
         # 懒导入：quality_normalize 在模块级 import fund_split，
         # 此处已进入函数调用期，fund_split 已完成加载，无循环导入风险。
         import quality_normalize as _qn
-        _Zq = {m: _qn.standardize_column([s.get(m) for s in sub_q_by_row], "rank_z")
+        # ⚠️ 2026-12-14 P0 修复：`sub_q_by_row` 里可能含 None（该股无 PIT 财务，
+        #   上游 score_rows 对 ind 为空的行 append 的是 None）。原实现直接
+        #   `s.get(m) for s in sub_q_by_row` → 命中 None 即
+        #   `AttributeError: 'NoneType' object has no attribute 'get'`，
+        #   异常冒到 step2 的 try 外层 → **整个质量族（15% 权重）全池静默为 None**。
+        #   实测 2026-12-09 / 12-11 / 12-14 连续三个交易日全部中招，
+        #   全池最高分被系统性压低 6~15 分（12-14 最高仅 68.46），页面无任何告警。
+        #   修法：取值时统一 `(s or {})` 兜底 → None 行贡献 None → 由
+        #   standardize_column 记 ok=False（缺失），语义与历史 `if s else None` 一致。
+        _Zq = {m: _qn.standardize_column([(s or {}).get(m) for s in sub_q_by_row], "rank_z")
                for m in QUAL_SUBS}
         _q_groups_raw = []
         for i, s in enumerate(sub_q_by_row):

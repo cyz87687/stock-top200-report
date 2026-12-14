@@ -4303,6 +4303,8 @@ def main():
     _quality_groups = {}
     _quality_caliber = None
     _fin_cache_stats = None
+    # 2026-12-14 P0：族级崩溃标记 —— True 时禁止写出 scored（见函数末尾拦截）
+    _QUALITY_FATAL = False
     try:
         import fund_split as _fs_mod
         # ⚠️ 2026-10-26 性能改造（老大需求①）：财报因子增量化。
@@ -4402,7 +4404,17 @@ def main():
             print(f"   ⚠️ growth 覆盖仅 {len(_growth_rank)}/{len(stocks)}"
                   f"（权重 0，不计分，仅记录）")
     except Exception as _e:
-        print(f"   ⚠️ 质量/成长评分失败（不影响其他维度，两维按缺失处理）: {_e}")
+        # ══ 2026-12-14 P0：质量/成长族异常必须 loud 且带栈 ══
+        #   原实现只 print 一行「按缺失处理」，随后流程照常出 scored 与报告，
+        #   页面无任何红标 → 2026-12-09/12-11/12-14 连续三日质量维（15% 权重）
+        #   全池为 None，全池最高分从 84.8 掉到 68.5，而 selfcheck 直到出报告
+        #   后才以 fail-open 报一行警告。教训：15% 权重的族级崩溃绝不允许静默。
+        #   现改为：①打印完整 traceback 便于定位；②置 _QUALITY_FATAL 标记，
+        #   在写出 scored 前硬失败（见本函数末尾检查），禁止产出失真评分。
+        print(f"   🚨 质量/成长评分失败（P0，15% 权重将全池缺失）: {_e!r}")
+        import traceback as _tb
+        _tb.print_exc()
+        _QUALITY_FATAL = True
     
     print(f"📊 Stock-Scorer v2.7 | {len(stocks)}只标的")
     print(f"   权重: 题材热度30% 基本面30%(含行业前景) 消息20% 技术面20%")
@@ -5863,6 +5875,16 @@ def main():
         print(f"\n📉 增速恶化 ep 软降权（v5.2：max(6.0,ep_raw−2.0)；本季亏损硬封顶6.0）: "
               f"{len(_EP_CAP_LOG)} 只 | "
               + " / ".join(_EP_CAP_LOG[:15]) + (" ..." if len(_EP_CAP_LOG) > 15 else ""))
+
+    # ══ 2026-12-14 P0 硬门：质量族崩溃时禁止写出 scored ══
+    #   质量维权重 0.15，且 `MISSING_RULE="structural"` 会把缺维按 0 计入固定分母
+    #   → 全池被系统性压低 6~15 分、评级整体跨档，但页面不报警（血案：12-09/11/14）。
+    #   本门在任何写出动作之前执行；失败即非零退出，run_daily_local.sh 的
+    #   step2 分支会捕获并 _rec 失败 → 不进入 enhance/gen_report，不污染 index.html。
+    if _QUALITY_FATAL:
+        raise SystemExit(
+            "🚨 质量族评分崩溃（15% 权重全池缺失）→ 拒绝写出 scored。\n"
+            "   请查看上方 traceback 定位；修复后重跑 step2。")
 
     with open(out, "w") as f:
         json.dump(out_data, f, ensure_ascii=False, indent=2)
