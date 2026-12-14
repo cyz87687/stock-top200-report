@@ -1,40 +1,29 @@
-fetch_top200_sina	0	1	184	2026-12-10 16:00:26	
-check_data_fresh	0	1	0	2026-12-10 16:00:26	
-step2_stockscorer	0	1	404	2026-12-10 16:07:18	
-append_klines_latest	0	1	127	2026-12-10 16:10:03	片[0,700) rc=0
-append_klines_latest	0	1	184	2026-12-10 16:13:09	片[700,1400) rc=0
-append_klines_latest	0	1	361	2026-12-10 16:19:13	片3[1400,999999)
-refresh_kline_meta	0	1	0	2026-12-10 16:19:24	
-archive_fund_universe	2	0	0	2026-12-10 16:19:24	片[0 700,)
-archive_fund_universe	2	0	1	2026-12-10 16:19:25	片[700 1400,)
-archive_fund_universe	2	0	0	2026-12-10 16:19:25	片[1400 999999,)
-archive_fund_universe	1	0	0	2026-12-10 16:19:25	merge-shards
-archive_fwd_snapshot	0	1	0	2026-12-10 16:19:25	
-archive_fund_universe	0	1	9	2026-12-10 16:19:38	shard0-700修正重跑
-archive_fund_universe	0	1	2	2026-12-10 16:19:40	shard700-1400修正重跑
-archive_fund_universe	0	1	1	2026-12-10 16:19:41	shard1400+修正重跑
-archive_fund_universe	0	1	0	2026-12-10 16:19:41	merge-shards修正重跑
-generate_ai_assessment	0	1	1	2026-12-10 16:19:54	
-enhance_scores	0	1	10	2026-12-10 16:20:04	
-sector_momentum_daily	0	1	165	2026-12-10 16:22:49	
-apply_sector_momentum	0	1	0	2026-12-10 16:22:49	
-pick_portfolio	0	1	0	2026-12-10 16:22:55	
-gen_portfolio_report	0	1	0	2026-12-10 16:22:55	
-portfolio_risk	0	1	0	2026-12-10 16:22:55	
-track_recommendations	0	1	85	2026-12-10 16:24:20	
-panel_audit	0	1	1	2026-12-10 16:24:21	
-selfcheck_pipeline	1	0	1	2026-12-10 16:24:44	自检发现可疑项
-fetch_focus_list	0	1	1	2026-12-10 16:24:46	
-fetch_bench	0	1	4	2026-12-10 16:24:50	
-regime_model	0	1	0	2026-12-10 16:24:50	
-pick_portfolio	0	1	0	2026-12-10 16:25:06	预算已按当日 regime 刷新
-gen_portfolio_report	0	1	0	2026-12-10 16:25:06	regime后重跑
-portfolio_risk	0	1	1	2026-12-10 16:25:07	regime后重跑
-factor_eval	1	0		2026-12-10 16:56:45	31m+无进度输出，watchdog降级；后台续跑不计入当日口径
-gen_report_top200	0	1	24	2026-12-10 16:57:09	
-step2_stockscorer	0	1		2026-12-10 23:09:29	2026-12-10 本地重跑：方案C披露+质量维新口径（替换云端旧口径产物）
-enhance_scores	0	1		2026-12-10 23:09:29	2026-12-10 本地重跑：方案C披露+质量维新口径（替换云端旧口径产物）
-apply_sector_momentum	0	1		2026-12-10 23:09:29	2026-12-10 本地重跑：方案C披露+质量维新口径（替换云端旧口径产物）
-gen_report_top200	0	1		2026-12-10 23:09:29	2026-12-10 本地重跑：方案C披露+质量维新口径（替换云端旧口径产物）
-selfcheck_pipeline	0	1		2026-12-10 23:10:27	2026-12-10 本地重跑自洽性自检：A 未定义全局名 + B 十维总分一致性均通过（替换云端旧口径可疑项）
-gen_report_top200	0	1		2026-12-10 23:11:05	2026-12-10 本地重跑：补方案C复算路径披露
+fetch_top200_sina	0	1		2026-12-14 15:34:24	
+check_data_fresh	0	1		2026-12-14 15:34:29	
+step2_stockscorer	0	1		2026-12-14 15:54:11	
+append_klines_latest	0	1		2026-12-14 16:06:02	
+refresh_kline_meta	0	1		2026-12-14 16:06:06	
+archive_fund_universe	0	1		2026-12-14 16:06:29	
+archive_fwd_snapshot	0	1		2026-12-14 16:06:33	
+generate_ai_assessment	0	1		2026-12-14 16:06:37	
+enhance_scores	0	1		2026-12-14 16:06:51	
+sector_momentum_daily	0	1		2026-12-14 16:10:34	
+apply_sector_momentum	0	1		2026-12-14 16:10:38	
+pick_portfolio	1	0		2026-12-14 16:10:48	首跑 STALE_DATE_HIDDEN（风险预算 12-11≠12-14），regime 后重跑
+gen_portfolio_report	0	1		2026-12-14 16:10:53	
+portfolio_risk	0	1		2026-12-14 16:10:56	
+track_recommendations	0	1		2026-12-14 16:12:54	
+panel_audit	0	1		2026-12-14 16:12:57	
+selfcheck_pipeline	1	0		2026-12-14 16:13:02	
+fetch_focus_list	0	1		2026-12-14 16:13:06	
+fetch_bench	0	1		2026-12-14 16:13:14	
+regime_model	0	1		2026-12-14 16:13:17	
+pick_portfolio	0	1		2026-12-14 16:13:24	regime 后重跑通过，w_total=48%
+gen_portfolio_report	0	1		2026-12-14 16:13:24	
+portfolio_risk	0	1		2026-12-14 16:13:25	
+factor_eval	0	1		2026-12-14 16:50:38	
+gen_report_top200	0	1		2026-12-14 16:51:10	
+step2_stockscorer	0	1		2026-12-14 20:04:48	质量维P0修复后重跑，quality 1856/1856
+enhance_scores	0	1		2026-12-14 20:04:48	
+apply_sector_momentum	0	1		2026-12-14 20:04:48	
+gen_report_top200	0	1		2026-12-14 20:04:48	
