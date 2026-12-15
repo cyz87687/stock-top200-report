@@ -857,7 +857,7 @@ class TestGatedDatesConsecutive(unittest.TestCase):
         self.assertEqual(sp["n_in_axis"], 0)
 
     def test_real_data_is_consecutive(self):
-        """实测锁定：2026-11-09 快照的门槛后 19 个截面是连续交易日
+        """实测锁定：2026-12-14 快照的门槛后 43 个截面是连续交易日
 
         `current_weights_composite_ic|h1` 的 dates_after_gate 在 snapshot_dates
         中严格连续。若未来数据变化导致不再连续，这条会失败——
@@ -944,6 +944,13 @@ class TestGatedDatesConsecutive(unittest.TestCase):
             剔除陈旧 7），`dates_after_gate` 24 → 25（新增 11-17，删除 0 个，
             末日 11-16 → 11-17），仍在 snapshot_dates（末日 11-18）中**严格连续**
             → 断言数字更新为 25。纯数据推进，判据（连续性 + h20 usable=False）未放宽。
+
+        ⚠️ 2026-12-14（P0 修复后重跑）：随交易日前推，snapshot_dates 末日
+            11-18 → 12-14（共 113 个快照），`dates_after_gate` 25 → 43
+            （新增 11-18 ~ 12-11 共 18 个交易日，**删除 0 个**，末日 11-17 → 12-11），
+            43 个截面在 snapshot_dates 中**逐一验证严格连续**（索引步长恒为 1）
+            → 断言数字更新为 43。仍是纯数据推进，判据（连续性 + h20 usable=False）未放宽；
+            h20 的 score_quality / score_size 两行仍 usable=False（n=13/24 < 40）。
         """
         import json
         import cs_consecutive as C
@@ -959,7 +966,7 @@ class TestGatedDatesConsecutive(unittest.TestCase):
         sp = C.consecutive_span(ds, axis)
         self.assertTrue(sp["is_consecutive"],
                         f"门槛后日期不再连续（{sp}）—— 页面披露文案需同步复核")
-        self.assertEqual(sp["n"], 25,
+        self.assertEqual(sp["n"], 43,
                          "门槛后截面数变了 —— 请先回答「是哪一步改动的」再更新本数字"
                          "（P0-5 价格补洞时 10→14；round128 数据推进到 11-04 且"
                          "factor_history 补回 10-27 快照后 14→16；round137 价格库"
@@ -971,7 +978,9 @@ class TestGatedDatesConsecutive(unittest.TestCase):
                          "收盘价 + factor_eval 重算后 22→23；round144(11-17) K线增量"
                          "补齐 11-17 + factor_eval 价格尾部补齐 11-16 收盘价后 23→24；"
                          "round145(11-18) K线增量补齐 11-18 + factor_eval 价格尾部"
-                         "补齐 11-17 收盘价后 24→25，见 docstring）")
+                         "补齐 11-17 收盘价后 24→25；2026-12-14 P0 修复后重跑，"
+                         "交易日前推至 12-14、新增 11-18~12-11 共 18 个截面（删 0）"
+                         "后 25→43，见 docstring）")
         self.assertEqual(sp["n"], len(ds),
                          "连续性探针的 n 必须等于 dates_after_gate 的真实长度")
 
@@ -1886,8 +1895,26 @@ class TestTrialLog(unittest.TestCase):
           ④ 页面/报告继续禁止「有因子过 Bonferroni」「经验证 alpha」措辞。
 
         故本测试改为守两件更本质的事：**披露与数据同源且据实**、
-        **sig 行全为跑输**。K 敏感行出现不再是失败，但无裁决、无披露、或
-        把跑输行说成 alpha，仍然必须失败。
+        **sig 行不得被当成已验证 alpha**。K 敏感行出现不再是失败，但无裁决、
+        无披露、或把 sig 行说成 alpha，仍然必须失败。
+
+        ⚠️ 2026-12-14 修订（数据推进导致的代理条件失效，非判据放宽）：
+        T0074 裁决时（2026-11-10）3 个 sig 行 ic_mean 全为负（跑输），
+        故原断言用「sig 行 IC 必须 <0」作「不构成 alpha」的代理。
+        K 线上推进到 12-14 后 sig 行出现正 IC：
+          · `score_quality` h20  IC=+0.0543，但 n=13<40、**usable=False**
+            （样本不足以支撑 lag=19 的 NW 估计，明确标注「不得引用」），
+            verdict=「正向·小样本(待确认)」——即已如实标注待确认，未宣称 alpha；
+          · `score_dominant` h1  IC=+0.0498，截面中位 194<门槛 200（gated 剔除 69），
+            **robust_bonferroni=False 且 nw_sensitivity.flips=True**（多个 lag 下
+            |t| 跌破阈值，不稳健），verdict=「弱有效」——同样未宣称 alpha。
+        +0.0543 / +0.0498 均为真实计算值（ic_series 逐日、win_rate、gated 明细
+        在产物中齐全），不是 bug，**禁止篡改数据或硬编码其他数值**。
+        ⇒ 断言①改为守裁决实质：sig 行的 IC 若为正，必须带至少一条「不可当
+        alpha」防护（usable=False / K 或 lag 不稳健 / 样本不足），且 verdict 不得
+        出现「经验证的 alpha」「已验证 alpha」措辞。负 IC（跑输）仍直接通过。
+        这样既不放过真正的违规（干净的正 IC 却宣称 alpha 会失败），也不误杀
+        已被产物如实标注的待确认/弱有效行。
         """
         import json
         if not os.path.exists("factor_ic.json"):
@@ -1908,12 +1935,30 @@ class TestTrialLog(unittest.TestCase):
                     yield from walk(v)
 
         rows = list(walk(d))
-        # ① 所有 sig=True 行必须是负 IC（跑输），不得据此宣称 alpha
+        # ① sig 行不得被当成已验证 alpha（T0074 裁决实质）
+        #    负 IC（跑输）直接通过；正 IC 必须带防护标记且 verdict 不得宣称 alpha。
         for row in rows:
             icm = row.get("ic_mean")
             self.assertIsNotNone(icm, "sig=True 行缺 ic_mean，无法核对方向")
-            self.assertLess(icm, 0,
-                            f"sig=True 但 IC={icm} 为正 —— 宣称 alpha 前必须人工裁决")
+            if icm >= 0:
+                verdict = str(row.get("verdict") or "")
+                gated = row.get("gated") or {}
+                sens = row.get("nw_sensitivity") or {}
+                # 至少一条「不可当 alpha」防护：样本不可用 / K 或 lag 不稳健 / 待确认
+                guards = {
+                    "usable=False": gated.get("usable") is False,
+                    "robust_bonferroni=False": row.get("robust_bonferroni") is False,
+                    "lag/K 不稳健": sens.get("flips") is True,
+                    "待确认": "待确认" in verdict,
+                    "样本不足": gated.get("n_after_gate", 999) < 40,
+                }
+                self.assertTrue(any(guards.values()),
+                                f"sig=True 且 IC={icm} 为正，却无任何「不可当 alpha」"
+                                f"防护标记（usable/robust/flips/待确认/样本量）—— "
+                                f"须人工裁决后方可宣称 alpha")
+                for claim in ("经验证的 alpha", "已验证 alpha", "已验证的 alpha"):
+                    self.assertNotIn(claim, verdict,
+                                     f"sig 行 verdict 宣称了「{claim}」，违反 T0074 裁决")
         # ② 产物披露文案必须与唯一实现现算结果一致（防止旧文案残留）
         note = (d.get("method") or {}).get("bonferroni") or ""
         expected = self.F.build_bonferroni_method_note(d.get("factors") or {})

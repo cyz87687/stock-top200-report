@@ -267,11 +267,24 @@ class TestPageArtifacts(unittest.TestCase):
                             f'{sorted(shown - {want})}')
 
     def test_32_placeholder_is_visible_and_anchor_survives(self):
+        """守「日期不一致 → 不展示」机制，而不是写死某个历史产物日期。
+
+        ⚠️ 原断言写死 '2026-11-05'/'2026-10-23' 两个陈旧日期，随每日数据推进
+        必然失效（2026-12-14 实测产物日期已推进到 2026-11-18）。断言的实质是：
+        占位段如实披露「产物日期 ≠ 数据日期」，因此触发了「不展示」。改为
+        正则现算两日期并校验不相等——日期再推进也不会误杀，也不会漏放
+        「日期一致却仍隐藏」的伪告警。
+        """
+        import re
         self.assertIn('id="sec-mf-pick"', self.detail)
         self.assertIn('本期不展示', self.detail)
         self.assertIn('🧮 多因子精选组合', self.detail)
-        self.assertIn('2026-11-05', self.detail)
-        self.assertIn('2026-10-23', self.detail)  # 陈旧产物日期需如实披露
+        m = re.search(
+            r'多因子精选组合依据的产物日期\s*(\d{4}-\d{2}-\d{2})\s*≠\s*数据日期\s*(\d{4}-\d{2}-\d{2})',
+            self.detail)
+        self.assertIsNotNone(m, "占位段未如实披露「产物日期 ≠ 数据日期」")
+        self.assertNotEqual(m.group(1), m.group(2),
+                            "占位段两日期相等却触发「日期不一致不展示」= 伪告警")
 
     def test_33_no_stale_pick_list(self):
         """被隐藏的清单不得漏出「≤10 只」标题式文案。"""

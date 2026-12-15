@@ -20,6 +20,9 @@ SRC = os.path.join(HERE, "gen_report_top200.py")
 MAIN = os.path.join(HERE, "index.html")
 
 # 迁出到独立页的内容（主页必须为 0，独立页必须出现）
+# ⚠️ 2026-11-21 裁决：「盘面复盘点评」属每日决策解读，回归主页 Hero 之后
+#    （gen_report:6684 同时 html_parts.append + _detail_append，主页/分析页双存档）。
+#    故不再列入 MOVED_KEYS——它不再是「仅独立页」内容。裁决见 gen_report 注释。
 MOVED_KEYS = (
     "🤖 Transformer 方向预测",
     "⏱ T+1 / T0 可执行性",
@@ -27,7 +30,6 @@ MOVED_KEYS = (
     "低 IC 悖论",
     "📊 推荐跟踪",
     "🎯 每日 AI 焦点池",
-    "盘面复盘点评",
     "id=\"sec-analysis\"",
     "id=\"sec-market\"",
     "id=\"sec-model-history\"",
@@ -46,6 +48,7 @@ KEPT_KEYS = (
     "截面规模",
     "目标周期",          # round122 P0-4 证据缺口横幅，不得依附可选区块
     "禁称「经验证的 alpha」",  # 页脚沿革迁走后必须保留的浓缩硬披露
+    "盘面复盘点评",      # 2026-11-21 裁决：每日决策解读回归主页 Hero 之后
 )
 
 
@@ -71,7 +74,9 @@ class TestSourceContract(unittest.TestCase):
 
     def test_03_seven_blocks_routed_to_detail(self):
         targets = (
-            "_detail_append(f'''\n    <!-- 复盘点评",
+            # 2026-11-21 裁决：复盘点评改为双存档（主页 + 分析页），
+            # 迁移点由 f''' 文本块改为变量 _review_card_html（gen_report:6689）
+            "_detail_append(_review_card_html)",
             "_detail_append(_regime_fc_html)",
             "_detail_append(_transformer_card_html)",
             "_detail_append(_t1_t0_card_html)",
