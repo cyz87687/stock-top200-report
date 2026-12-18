@@ -948,9 +948,21 @@ class TestGatedDatesConsecutive(unittest.TestCase):
         ⚠️ 2026-12-14（P0 修复后重跑）：随交易日前推，snapshot_dates 末日
             11-18 → 12-14（共 113 个快照），`dates_after_gate` 25 → 43
             （新增 11-18 ~ 12-11 共 18 个交易日，**删除 0 个**，末日 11-17 → 12-11），
-            43 个截面在 snapshot_dates 中**逐一验证严格连续**（索引步长恒为 1）
-            → 断言数字更新为 43。仍是纯数据推进，判据（连续性 + h20 usable=False）未放宽；
+            43 个截面在 snapshot_dates 中**逐一验证严格连续**（索引步长恒为 1）。
+            仍是纯数据推进，判据（连续性 + h20 usable=False）未放宽；
             h20 的 score_quality / score_size 两行仍 usable=False（n=13/24 < 40）。
+
+        ⚠️ 2026-12-18（结构性改造）：历史每次数据推进都要把数字 25→…→43→47
+            手工改一遍，**写死具体截面数本身即有结构性缺陷**——每日推进必然误报。
+            改为守「结构性不变量」，不再锁死数字：
+              ① 门槛后日期在 snapshot_dates 中严格连续（步长为 1）；
+              ② 探针 n == dates_after_gate 真实长度；
+              ③ 截面数 **只增不减**：n ≥ 已核验基线 43（12-14 实测），
+                 若某日 n < 43 说明判据被放宽或数据被回退，必须人工复核；
+              ④ 末日与快照末日对齐：h=1 需 T+1 收盘价，dates_after_gate 末日
+                 应落在 snapshot_dates 末日或其前一交易日（差 0~1 个快照）。
+            这样数据自然推进不再误杀，同时仍能抓住「连续性被破坏 / 截面骤减 /
+            末日错位」三类真实回归。
         """
         import json
         import cs_consecutive as C
@@ -966,23 +978,26 @@ class TestGatedDatesConsecutive(unittest.TestCase):
         sp = C.consecutive_span(ds, axis)
         self.assertTrue(sp["is_consecutive"],
                         f"门槛后日期不再连续（{sp}）—— 页面披露文案需同步复核")
-        self.assertEqual(sp["n"], 43,
-                         "门槛后截面数变了 —— 请先回答「是哪一步改动的」再更新本数字"
-                         "（P0-5 价格补洞时 10→14；round128 数据推进到 11-04 且"
-                         "factor_history 补回 10-27 快照后 14→16；round137 价格库"
-                         "11-09 增量补齐 11-04~11-06 收盘价后 16→19；round138 价格轴"
-                         "推进 1 天补入 11-09 后 19→20；round139 K线增量至 11-11 +"
-                         "factor_eval 价格尾部补齐 11-10 收盘价后 20→21；"
-                         "round142(11-12) K线增量至 11-12 + 价格尾部补齐 11-11 "
-                         "收盘价后 21→22；round143(11-16) K线增量补齐 11-13/11-16 "
-                         "收盘价 + factor_eval 重算后 22→23；round144(11-17) K线增量"
-                         "补齐 11-17 + factor_eval 价格尾部补齐 11-16 收盘价后 23→24；"
-                         "round145(11-18) K线增量补齐 11-18 + factor_eval 价格尾部"
-                         "补齐 11-17 收盘价后 24→25；2026-12-14 P0 修复后重跑，"
-                         "交易日前推至 12-14、新增 11-18~12-11 共 18 个截面（删 0）"
-                         "后 25→43，见 docstring）")
+        # ③ 截面数只增不减：43 是 2026-12-14 已逐项核验的基线，数据推进只会更高。
+        #    不再写死当日数字（历史上 25→43→47 每天都要手改，属结构性缺陷）。
+        #    若 n < 43，说明判据被放宽或数据被回退，必须人工复核。
+        self.assertGreaterEqual(
+            sp["n"], 43,
+            "门槛后截面数低于已核验基线 43 —— 判据疑似放宽或数据回退，须人工复核"
+            "（历史：P0-5 价格补洞 10→14；round128 补 10-27 快照 14→16；"
+            "round137/138/139/142/143/144/145 逐日推进至 25；"
+            "2026-12-14 P0 修复后重跑 25→43；2026-12-18 推进至 47。详见 docstring）")
         self.assertEqual(sp["n"], len(ds),
                          "连续性探针的 n 必须等于 dates_after_gate 的真实长度")
+        # ④ 末日与快照末日对齐：h=1 需 T+1 收盘价，最后一笔门槛后日期应落在
+        #    snapshot_dates 末日或其前一交易日（差 0~1 个快照）。错位说明价格轴
+        #    未跟进行情推进，或 factor_eval 用了陈旧截面。
+        if axis and ds:
+            _tail_gap = len(axis) - 1 - axis.index(ds[-1])
+            self.assertLessEqual(
+                _tail_gap, 1,
+                f"门槛后末日 {ds[-1]} 距快照末日 {axis[-1]} 差 {_tail_gap} 个快照 >1，"
+                f"价格轴疑似未跟进或截面陈旧")
 
     def test_summary_table_has_no_dates(self):
         """回归：确认日期**不在** cross_section_audit 摘要表里
